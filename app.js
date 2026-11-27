@@ -2532,7 +2532,7 @@ function vOnair(){
           <div class="row">${b?`<button class="btn bad" data-act="oabatchstop" ${b.state==='end'?'disabled':''}>■ หยุดอัดชุด</button>`
             :`<button class="btn pri" data-act="oabatch" ${on&&!live&&!rec&&gs.length?'':'disabled'}>⏺ อัดเป็นชุด · ${gs.length} ไฟล์</button>${live?'<span class="small bad">ไลฟ์อยู่ · หยุดไลฟ์ก่อน</span>':rec?'<span class="small bad">OBS อัดอยู่ · หยุดอัดก่อน</span>':''}`}</div>
         </div>`})()}
-        <div class="panel"><div class="oah"><i></i>PROGRAM · ฉากที่ออกอากาศ <button class="btn sm oasfx" data-act="oasfx" aria-pressed="${OA.sfx}">${OA.sfx?'🔊':'🔇'} เสียง SFX</button><label class="cc oatheme"><span>ธีมกราฟิก</span><select id="oatheme">${Object.entries(OA_THEMES).map(([k,t])=>`<option value="${k}" ${OA.theme===k?'selected':''}>${t}</option>`).join('')}</select></label></div>
+        <div class="panel"><div class="oah"><i></i>PROGRAM · ฉากที่ออกอากาศ <button class="btn sm oasfx" data-act="oasfx" aria-pressed="${OA.sfx}">${OA.sfx?'🔊':'🔇'} เสียง SFX</button><label class="cc oatheme"><span>ภาค</span><select id="oavenue">${VENUES.map(v=>`<option value="${v[0]}" ${v[0]===S.venue?'selected':''}>${v[1]}</option>`).join('')}</select></label><label class="cc oatheme"><span>ธีมกราฟิก</span><select id="oatheme">${Object.entries(OA_THEMES).map(([k,t])=>`<option value="${k}" ${OA.theme===k?'selected':''}>${t}</option>`).join('')}</select></label></div>
           <div class="row">${[[OA_SCENE,'🎞 รีเพลย์'],[OA_BREAK,'☕ พักเบรก'],[OA_CAM,'🎥 กล้องเดิน'],[OA_FIELD,'📡 สนามสด']].map(([s,t])=>`<button class="btn oascb" data-act="oascene" data-v="${esc(s)}" aria-pressed="${OA.scene===s}" ${on?'':'disabled'}>${t}</button>`).join('')}</div>
           ${on&&OA.scene&&OA.scene!==OA_SCENE&&OA.scene!==OA_CAM&&OA.scene!==OA_BREAK&&OA.scene!==OA_FIELD?`<p class="small muted" style="margin:0">ตอนนี้ OBS อยู่ฉาก "${esc(OA.scene)}"</p>`:''}
           ${on?`<div class="row"><button class="btn ${live?'bad':''}" data-act="oastream">${live?'■ หยุดไลฟ์':'● เริ่มไลฟ์'}</button><button class="btn" data-act="oarec" ${OA.batch?'disabled':''}>${rec?'■ หยุดอัด':'⏺ เริ่มอัด'}</button></div>`:''}</div>
@@ -2910,6 +2910,10 @@ document.addEventListener('change',e=>{
   if(el.id==='oabgm'){OA.bgm=el.value;oaKeep();return}
   if(el.id==='oabrkshow'){OA.brkShow=el.value;oaKeep();oaBrkShowApply();render();return}
   if(el.id==='oabrollvol'){OA.brollVol=+el.value;if(OA.brollVol)OA.brollLast=OA.brollVol;oaKeep();oaBoardSay(true);render();return}
+  // the venue is one setting for every device, so a slip of the hand on the desk must not move it
+  if(el.id==='oavenue'){const v=VENUES.find(x=>x[0]===el.value);
+    if(v&&v[0]!==S.venue&&confirm('สลับเป็น'+v[1]+'?\nทุกเครื่องจะเปลี่ยนตาม')){S.venue=v[0];save();OA.board=null;oaBoard();toast('เปลี่ยนเป็น'+v[1])}
+    render();return}
   if(el.id==='oatheme'){OA.theme=el.value;oaKeep();OBS.say('theme',{name:OA.theme});return}
   if(el.id==='oabrkmin'){OA.brkMin=+el.value;oaKeep();return}
   if(el.id==='oadelay'){OA.delay=+el.value;oaKeep();render();return}
