@@ -109,6 +109,22 @@ html,body{margin:0;overflow-x:clip;background:var(--navy-deep);color:var(--ice);
 .look-full .over-msg b{font-size:16cqw}
 .look-full .over-msg span{font-size:5cqw}
 
+/* look 4, ตัวเลขล้วน: nothing but the digits on a see-through page, for laying over another picture in OBS.
+   The navy edge keeps them readable on any background. When time is up the digits stay, in red */
+.stage.look-digits{background:none}
+.look-digits .band{top:0}
+.look-digits .tag,.look-digits .line,.stage.look-digits.over .over-msg{display:none}
+.look-digits .row{opacity:0}
+.look-digits.clock .row{opacity:1}
+.look-digits .digits{font-size:min(calc(80cqw / var(--ems,2.82)),60cqh);color:var(--gold);
+  -webkit-text-stroke:.045em var(--navy-deep);paint-order:stroke fill;filter:drop-shadow(0 .03em 0 var(--navy-deep))}
+.look-digits.big .digits{font-size:min(calc(92cqw / var(--ems,2.82)),72cqh)}
+.stage.look-digits.over .digits{display:flex;color:var(--red)}
+html.bare,html.bare body{background:transparent}
+html.bare .fill,html.bare .hint{display:none}
+/* on the desk a checker stands for "see-through" */
+.control .stage.look-digits{background:repeating-conic-gradient(var(--btn) 0 25%,var(--btn-active) 0 50%) 0 0/48px 48px}
+
 /* projector view */
 body.screen{height:100vh;overflow:hidden;cursor:none}
 .screen .app{display:none}
@@ -218,6 +234,7 @@ input:hover{border-color:var(--ice-dim)}
         <option value="board">สกอร์บอร์ด</option>
         <option value="poster">ตัวอักษรโปสเตอร์</option>
         <option value="full">จอเต็ม</option>
+        <option value="digits">ตัวเลขล้วน</option>
       </select>
     </section>
     <section class="row2 run">
@@ -248,7 +265,7 @@ input:hover{border-color:var(--ice-dim)}
 <script>
 // Time left is always worked out from the clock on the wall (endAt), never by counting ticks,
 // so a reload or a sleeping tab cannot make it drift.
-const KEY='pt-timer',PRESETS=[[1800,'30 นาที'],[3600,'1 ชม.'],[10800,'3 ชม.']],MAX=99*3600+59*60+59,VIEWS=['poster','clock'],LOOKS=['board','poster','full'];
+const KEY='pt-timer',PRESETS=[[1800,'30 นาที'],[3600,'1 ชม.'],[10800,'3 ชม.']],MAX=99*3600+59*60+59,VIEWS=['poster','clock'],LOOKS=['board','poster','full','digits'];
 const SCREEN=location.hash==='#screen';
 const $=id=>document.getElementById(id);
 const stage=$('stage'),digits=$('digits'),line=$('line'),band=$('band');
@@ -341,7 +358,8 @@ function paint(){
   }
   const st=stage.classList,clock=S.view==='clock';
   // a new look appears at once; its parts must not slide in from where the old look had them
-  if(S.look!==lookShown){if(lookShown!==null)liven();lookShown=S.look;LOOKS.forEach(l=>st.toggle('look-'+l,l===S.look))}
+  if(S.look!==lookShown){if(lookShown!==null)liven();lookShown=S.look;LOOKS.forEach(l=>st.toggle('look-'+l,l===S.look));
+    document.documentElement.classList.toggle('bare',SCREEN&&S.look==='digits')}
   st.toggle('clock',clock);st.toggle('over',over);st.toggle('last',!over&&sec<=5&&ms<S.dur*1000);st.toggle('big',ms<=60000);
   band.setAttribute('aria-hidden',!clock);
   line.style.transform='scaleX('+(over?0:ms/(S.dur*1000)).toFixed(4)+')';
