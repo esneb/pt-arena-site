@@ -119,7 +119,9 @@ html,body{margin:0;overflow-x:clip;background:var(--navy-deep);color:var(--ice);
 .look-digits .digits{font-size:min(calc(80cqw / var(--ems,2.82)),60cqh);color:var(--gold);
   -webkit-text-stroke:.045em var(--navy-deep);paint-order:stroke fill;filter:drop-shadow(0 .03em 0 var(--navy-deep))}
 .look-digits.big .digits{font-size:min(calc(92cqw / var(--ems,2.82)),72cqh)}
-.stage.look-digits.over .digits{display:flex;color:var(--red)}
+/* the last sixth of the set time (30 minutes of 3 hours) is the deadline stretch: red, readable from across the hall */
+.look-digits.near .digits,.stage.look-digits.over .digits{color:var(--red)}
+.stage.look-digits.over .digits{display:flex}
 html.bare,html.bare body{background:transparent}
 html.bare .fill,html.bare .hint{display:none}
 /* on the desk a checker stands for "see-through" */
@@ -360,7 +362,7 @@ function paint(){
   // a new look appears at once; its parts must not slide in from where the old look had them
   if(S.look!==lookShown){if(lookShown!==null)liven();lookShown=S.look;LOOKS.forEach(l=>st.toggle('look-'+l,l===S.look));
     document.documentElement.classList.toggle('bare',SCREEN&&S.look==='digits')}
-  st.toggle('clock',clock);st.toggle('over',over);st.toggle('last',!over&&sec<=5&&ms<S.dur*1000);st.toggle('big',ms<=60000);
+  st.toggle('clock',clock);st.toggle('over',over);st.toggle('last',!over&&sec<=5&&ms<S.dur*1000);st.toggle('big',ms<=60000);st.toggle('near',!over&&ms<=S.dur*1000/6);
   band.setAttribute('aria-hidden',!clock);
   line.style.transform='scaleX('+(over?0:ms/(S.dur*1000)).toFixed(4)+')';
   if(over&&wasOver===false&&!reduce.matches)
