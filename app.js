@@ -1162,8 +1162,10 @@ async function camOffer(){
   await camBitrate(pc.getSenders().find(x=>x.track?.kind==='video'));
   await iceDone(pc);if(pc!==CAMP.pc)return;
   const offer={sid,offer:pc.localDescription.sdp,answer:null,asid:null,t:Date.now()};rtcSend(LOCK,offer);
-  // the laptop page may open later: say it again until it answers
-  const iv=setInterval(()=>{if(pc!==CAMP.pc||pc.currentRemoteDescription)return clearInterval(iv);rtcSend(LOCK,{...offer,t:Date.now()})},CLOUD?30000:2000);
+  // the laptop page may open later: say it again until it answers. On the real site each repeat is one write to the
+  // database, so it is quick (every 5 s) for the first minute, while someone stands waiting, then every 30 s
+  let n=0;const again=()=>{if(pc!==CAMP.pc||pc.currentRemoteDescription)return;rtcSend(LOCK,{...offer,t:Date.now()});setTimeout(again,CLOUD?(++n<12?5000:30000):2000)};
+  setTimeout(again,CLOUD?5000:2000);
 }
 function tickTimer(){const el=$('#tm');if(!el||!clsOfField(LOCK))return;const t=timerOf(LOCK),ms=tElapsed(t);el.textContent=fmtMs(ms);el.classList.toggle('over',ms>=limitOf(LOCK))}
 function tPress(src){
