@@ -972,7 +972,7 @@ async function rxAnswer(ch,d){
 const CAM_RES={480:[854,480,4000000],720:[1280,720,10000000],1080:[1920,1080,16000000]};
 const camCap=()=>CAM_RES[CAMP.res][2]*(CAMP.fps>30?1.5:1);
 const CAM_SHAPE={land:'แนวนอน',port:'แนวตั้ง',auto:'ตามการหมุนเครื่อง'};
-const CAMP={mic:null,full:false,shape:CAM_SHAPE[keep('ptarena:camshape')]?keep('ptarena:camshape'):'land',locked:false,mode:keep('ptarena:cammode')==='sharp'?'sharp':'smooth',net:'',res:CAM_RES[keep('ptarena:camres')]?+keep('ptarena:camres'):1080,stream:null,pc:null,sid:'',state:'idle',fps:60,facing:'environment',dev:'',devs:[],zoom:null,real:'',tries:[],wake:null,un:null,err:''};
+const CAMP={asks:0,mic:null,full:false,shape:CAM_SHAPE[keep('ptarena:camshape')]?keep('ptarena:camshape'):'land',locked:false,mode:keep('ptarena:cammode')==='sharp'?'sharp':'smooth',net:'',res:CAM_RES[keep('ptarena:camres')]?+keep('ptarena:camres'):1080,stream:null,pc:null,sid:'',state:'idle',fps:60,facing:'environment',dev:'',devs:[],adj:{},real:'',tries:[],wake:null,un:null,err:''};
 function vCam(){
   const st={idle:['','ยังไม่ได้ส่งภาพ'],wait:['warn',camWait()],on:['ok',camOnTxt()],lost:['bad','หลุด กำลังต่อใหม่…']}[CAMP.state];
   return`<div class="campg">
@@ -986,7 +986,7 @@ function vCam(){
     ${CAMP.err?`<div class="callout bad"><div><b>เปิดกล้องไม่ได้ (${esc(CAMP.err)})</b></div><ol style="margin:6px 0 0;padding-left:20px"><li>กดอนุญาตให้เว็บนี้ใช้กล้อง</li><li>iPhone: ตั้งค่า → Safari → กล้อง → อนุญาต</li><li>ปิดแอปอื่นที่ใช้กล้องอยู่ แล้วกดเริ่มใหม่</li></ol></div>`:''}
     ${CAMP.locked?`<div class="callout ok camlocked"><b>🔒 ล็อกกล้องอยู่</b><div class="small">หมุนเครื่องได้ ภาพไม่เปลี่ยน · กดค้าง 2 วิ เพื่อปลดล็อก</div></div><button class="btn big" data-act="camfull">⛶ เต็มจอ</button><button class="btn big" id="camunlock">กดค้างเพื่อปลดล็อก</button>`:`
     ${CAMP.devs.length>1?`<label class="tset" style="color:var(--muted)"><span>เลนส์ (มุมกว้าง / ปกติ / ซูม)</span><select id="camlens">${CAMP.devs.map((d,n)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===CAMP.dev?'selected':''}>${esc(lensName(d.label,n))}</option>`).join('')}</select></label>`:''}
-    ${CAMP.zoom?`<label class="tset" style="color:var(--muted)"><span>ซูม <b id="camzv">${CAMP.zoom.val.toFixed(1)}×</b></span><input type="range" id="camzoom" min="${CAMP.zoom.min}" max="${CAMP.zoom.max}" step="${CAMP.zoom.step}" value="${CAMP.zoom.val}"></label>`:CAMP.stream?'<div class="small muted">มือถือรุ่นนี้ซูมจากเว็บไม่ได้ · เลือกเลนส์แทน หรือครอปที่จุดจับเวลา</div>':''}
+    ${Object.keys(CAMP.adj).length?`<div class="row camctl">${Object.entries(CAMP.adj).map(([k,a])=>`<label class="tset" style="color:var(--muted)"><span>${CAM_ADJ[k]} <b data-camadjv="${k}">${camAdjShow(a.val)}</b></span><input type="range" data-camadj="${k}" min="${a.min}" max="${a.max}" step="${a.step}" value="${a.val}"></label>`).join('')}${Object.keys(CAMP.adj).some(k=>CAM_ADJ_MODE[k])?'<button class="btn" data-act="camauto" title="โฟกัส แสง สี กลับเป็นอัตโนมัติ">อัตโนมัติ</button>':''}</div>`:CAMP.stream?'<div class="small muted">กล้องนี้ปรับจากเว็บไม่ได้ · เลือกเลนส์แทน หรือใช้แอปของกล้อง</div>':''}
     <div class="row camctl"><label class="tset"><span>ทิศภาพ</span><select id="camshape">${Object.entries(CAM_SHAPE).map(([k,v])=>`<option value="${k}" ${k===CAMP.shape?'selected':''}>${k==='auto'?v:v+' '+(()=>{const [a,b]=CAM_RES[CAMP.res];return k==='port'?b+'×'+a:a+'×'+b})()}</option>`).join('')}</select></label><label class="tset"><span>ความชัด</span><select id="camres">${Object.keys(CAM_RES).map(r=>`<option value="${r}" ${+r===CAMP.res?'selected':''}>${r}p</option>`).join('')}</select></label><label class="tset"><span>เน้น</span><select id="cammode"><option value="smooth" ${CAMP.mode==='smooth'?'selected':''}>ลื่น</option><option value="sharp" ${CAMP.mode==='sharp'?'selected':''}>คม</option></select></label><label class="tset"><span>ความลื่น</span><select id="camfps">${[30,60].map(f=>`<option value="${f}" ${f===CAMP.fps?'selected':''}>${f} fps</option>`).join('')}</select></label>
       <button class="btn" data-act="camflip">สลับกล้องหน้า/หลัง</button><button class="btn" data-act="camrot" data-d="l" title="หมุนภาพซ้าย 90°">⟲</button><button class="btn" data-act="camrot" data-d="r" title="หมุนภาพขวา 90°">⟳</button><button class="btn" data-act="camflipimg" title="กลับด้านภาพ">⇋</button><button class="btn" data-act="camfull">⛶ เต็มจอ</button></div>
     <button class="btn ${CAMP.stream?'':'pri'} big" data-act="camgo">${CAMP.stream?'■ หยุดส่งภาพ':'▶ เริ่มส่งภาพ'}</button>
@@ -1013,9 +1013,15 @@ function lensName(label,n){
 // width and height for a size, turned to the chosen shape
 const camWantPort=()=>CAMP.shape==='port'||(CAMP.shape==='auto'&&camPortrait());
 const camDims=r=>{const [a,b]=CAM_RES[r];return camWantPort()?[b,a]:[a,b]};
+// the camera's own knobs shown under the preview, when the camera offers them
+const CAM_ADJ={zoom:'ซูม',pan:'ซ้าย-ขวา',tilt:'ขึ้น-ลง',brightness:'สว่าง',contrast:'คอนทราสต์',saturation:'สีสด',sharpness:'คม',exposureCompensation:'ชดเชยแสง',focusDistance:'โฟกัส',exposureTime:'แสง',colorTemperature:'โทนสี'};
+const CAM_ADJ_MODE={focusDistance:'focusMode',exposureTime:'exposureMode',colorTemperature:'whiteBalanceMode'};
+const camAdjShow=v=>String(+(+v).toFixed(2));
 async function camOpen(){
   const pick=CAMP.dev?{deviceId:{exact:CAMP.dev}}:{facingMode:{ideal:CAMP.facing}},[w,h]=camDims(CAMP.res);
-  const st=await navigator.mediaDevices.getUserMedia({video:{...pick,width:{ideal:w},height:{ideal:h},aspectRatio:{ideal:w/h},frameRate:{ideal:CAMP.fps}},audio:false});
+  const v={...pick,width:{ideal:w},height:{ideal:h},aspectRatio:{ideal:w/h},frameRate:{ideal:CAMP.fps}};
+  // a computer browser hands over zoom and pan only when asked for them at opening; a camera or browser that refuses is opened without
+  let st;try{st=await navigator.mediaDevices.getUserMedia({video:{...v,pan:true,tilt:true,zoom:true},audio:false})}catch(e){st=await navigator.mediaDevices.getUserMedia({video:v,audio:false})}
   CAMP.tries=[];
   const tr=st.getVideoTracks()[0],fps=()=>Math.round(tr.getSettings().frameRate||0);
   // some phones open smaller than asked: ask again, firmly, for the chosen size, and say what came of it
@@ -1110,7 +1116,9 @@ async function camLand(quiet){
 function camRead(){
   const tr=CAMP.stream.getVideoTracks()[0],s=tr.getSettings(),cap=tr.getCapabilities?.()||{};
   CAMP.dev=s.deviceId||CAMP.dev;
-  CAMP.zoom=cap.zoom&&cap.zoom.max>cap.zoom.min?{min:cap.zoom.min,max:cap.zoom.max,step:cap.zoom.step||0.1,val:s.zoom||cap.zoom.min}:null;
+  // every knob this camera offers; focus, exposure time and colour only when the camera lets them be set by hand
+  CAMP.adj={};Object.keys(CAM_ADJ).forEach(k=>{const c=cap[k],m=CAM_ADJ_MODE[k];
+    if(c&&c.max>c.min&&(!m||(cap[m]||[]).includes('manual')))CAMP.adj[k]={min:c.min,max:c.max,step:c.step||(c.max-c.min)/100,val:s[k]??c.min}});
   CAMP.real=`${s.width||'?'} × ${s.height||'?'}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''}${cap.frameRate?.max?` (กล้องรองรับสูงสุด ${Math.round(cap.frameRate.max)} fps${cap.width?.max?' · '+cap.width.max+' × '+cap.height.max:''})`:''}`;
 }
 async function camStart(){
@@ -1139,7 +1147,7 @@ async function camSwap(){
 function camStop(){
   // tells the laptop straight away, instead of leaving it on a frozen picture until the link times out
   if(CAMP.sid)rtcSend(LOCK,{bye:CAMP.sid,offer:null,sid:null});
-  CAMP.locked=false;
+  CAMP.locked=false;CAMP.asks=0;
   try{CAMP.pc?.close()}catch(e){}CAMP.pc=null;CAMP.stream?.getTracks().forEach(t=>t.stop());CAMP.stream=null;CAMP.mic?.getTracks().forEach(t=>t.stop());CAMP.mic=null;CAMP.state='idle';CAMP.real='';
   try{CAMP.wake?.release()}catch(e){}CAMP.wake=null;render();
 }
@@ -1153,7 +1161,7 @@ async function camOffer(){
   camNet(pc);
   pc.onconnectionstatechange=()=>{
     if(pc!==CAMP.pc)return;const cs=pc.connectionState;
-    if(cs==='connected')CAMP.state='on';
+    if(cs==='connected'){CAMP.state='on';CAMP.asks=0}
     else if(cs==='failed'||cs==='disconnected'){CAMP.state='lost';setTimeout(()=>{if(pc===CAMP.pc&&CAMP.stream&&pc.connectionState!=='connected')camOffer()},4000)}
     camStatus();
   };
@@ -1161,9 +1169,17 @@ async function camOffer(){
   // ask the encoder for the full picture and the chosen smoothness; the network may still lower it on weak Wi-Fi
   await camBitrate(pc.getSenders().find(x=>x.track?.kind==='video'));
   await iceDone(pc);if(pc!==CAMP.pc)return;
-  const offer={sid,offer:pc.localDescription.sdp,answer:null,asid:null,t:Date.now()};rtcSend(LOCK,offer);
-  // the laptop page may open later: say it again until it answers
-  const iv=setInterval(()=>{if(pc!==CAMP.pc||pc.currentRemoteDescription)return clearInterval(iv);rtcSend(LOCK,{...offer,t:Date.now()})},CLOUD?30000:2000);
+  const offer={sid,offer:pc.localDescription.sdp,t:Date.now()};rtcSend(LOCK,{...offer,answer:null,asid:null});
+  // the laptop page may open later: say it again until it answers. On the real site each repeat is one write to the
+  // database, so it is quick (every 5 s) for the first minute, while someone stands waiting, then every 30 s.
+  // A repeat must not carry answer:null, or it would wipe an answer that is on its way.
+  // The desk page answers a request only once, so a request whose answer never arrived would wait for ever:
+  // every fourth time, start over with a new request instead
+  const gap=()=>CLOUD?(CAMP.asks<12?5000:30000):2000;
+  const again=()=>{if(pc!==CAMP.pc||pc.currentRemoteDescription)return;
+    if(++CAMP.asks%4===0)return camOffer();
+    rtcSend(LOCK,{...offer,t:Date.now()});setTimeout(again,gap())};
+  setTimeout(again,gap());
 }
 function tickTimer(){const el=$('#tm');if(!el||!clsOfField(LOCK))return;const t=timerOf(LOCK),ms=tElapsed(t);el.textContent=fmtMs(ms);el.classList.toggle('over',ms>=limitOf(LOCK))}
 function tPress(src){
@@ -2800,6 +2816,9 @@ document.addEventListener('click',e=>{
     case'camfull':camFull(!CAMP.full);return;
     case'camlock':camLock();return;
     case'camgo':if(CAMP.stream)camStop();else{if(CAMP.shape==='land')camLand(true);camStart()}return;
+    case'camauto':{const tr=CAMP.stream?.getVideoTracks()[0],cap=tr?.getCapabilities?.()||{},free={};
+      Object.values(CAM_ADJ_MODE).forEach(m=>{if((cap[m]||[]).includes('continuous'))free[m]='continuous'});
+      if(tr&&Object.keys(free).length)tr.applyConstraints({advanced:[free]}).catch(()=>{}).then(()=>{camRead();render()});return}
     case'camflip':CAMP.facing=CAMP.facing==='environment'?'user':'environment';CAMP.dev='';if(CAMP.stream)camSwap();else render();return;
     case'drivekey':S.drive={url:S.drive?.url||'',key:[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('')};toast('สร้างกุญแจแล้ว กดคัดลอกไปวางในสคริปต์ แล้ว Deploy ใหม่');break;
     case'drivecopy':navigator.clipboard?.writeText(S.drive.key).then(()=>toast('คัดลอกกุญแจแล้ว')).catch(()=>toast('คัดลอกไม่ได้ในหน้าต่างนี้'));return;
@@ -2942,7 +2961,7 @@ document.addEventListener('change',e=>{
   if(bd==='staff'){S.staffPin=el.value.trim()||'2026';keepStaff()}
   S.ui.form=null;toast('บันทึกการตั้งค่าแล้ว');save();render();
 });
-document.addEventListener('input',e=>{if(e.target.dataset?.lens&&LENS){LENS.val[e.target.dataset.lens]=+e.target.value;lensApply()}if(e.target.id==='camzoom'&&CAMP.stream){const v=+e.target.value;CAMP.zoom.val=v;const zl=$('#camzv');if(zl)zl.textContent=v.toFixed(1)+'×';CAMP.stream.getVideoTracks()[0].applyConstraints({advanced:[{zoom:v}]}).catch(()=>{})}if(e.target.id==='tfind'){S.ui.teamFind=e.target.value;$('#tlist').innerHTML=teamList()}if(e.target.id==='ckq'){S.ui.ckQuery=e.target.value;renderCkList()}if(e.target.id==='czoom'){CROP.z=+e.target.value;saveCrop()}});
+document.addEventListener('input',e=>{if(e.target.dataset?.lens&&LENS){LENS.val[e.target.dataset.lens]=+e.target.value;lensApply()}if(e.target.dataset?.camadj&&CAMP.stream){const k=e.target.dataset.camadj,v=+e.target.value,m=CAM_ADJ_MODE[k];if(CAMP.adj[k])CAMP.adj[k].val=v;const zl=$(`[data-camadjv="${k}"]`);if(zl)zl.textContent=camAdjShow(v);CAMP.stream.getVideoTracks()[0].applyConstraints({advanced:[m?{[m]:'manual',[k]:v}:{[k]:v}]}).catch(()=>{})}if(e.target.id==='tfind'){S.ui.teamFind=e.target.value;$('#tlist').innerHTML=teamList()}if(e.target.id==='ckq'){S.ui.ckQuery=e.target.value;renderCkList()}if(e.target.id==='czoom'){CROP.z=+e.target.value;saveCrop()}});
 document.addEventListener('keydown',e=>{
   if(ROLE==='timer'&&S.ui.view==='timer'&&READY&&!needGate()&&clsOfField(LOCK)&&CLICKER.includes(e.key)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){e.preventDefault();if(!e.repeat)tPress(e.key===' '?'Space bar':e.key);return}
   if(ROLE==='staff'&&S.ui.view==='onair'&&!needGate()&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.repeat&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){
