@@ -972,7 +972,7 @@ async function rxAnswer(ch,d){
 const CAM_RES={480:[854,480,4000000],720:[1280,720,10000000],1080:[1920,1080,16000000]};
 const camCap=()=>CAM_RES[CAMP.res][2]*(CAMP.fps>30?1.5:1);
 const CAM_SHAPE={land:'แนวนอน',port:'แนวตั้ง',auto:'ตามการหมุนเครื่อง'};
-const CAMP={mic:null,full:false,shape:CAM_SHAPE[keep('ptarena:camshape')]?keep('ptarena:camshape'):'land',locked:false,mode:keep('ptarena:cammode')==='sharp'?'sharp':'smooth',net:'',res:CAM_RES[keep('ptarena:camres')]?+keep('ptarena:camres'):1080,stream:null,pc:null,sid:'',state:'idle',fps:60,facing:'environment',dev:'',devs:[],zoom:null,real:'',tries:[],wake:null,un:null,err:''};
+const CAMP={asks:0,mic:null,full:false,shape:CAM_SHAPE[keep('ptarena:camshape')]?keep('ptarena:camshape'):'land',locked:false,mode:keep('ptarena:cammode')==='sharp'?'sharp':'smooth',net:'',res:CAM_RES[keep('ptarena:camres')]?+keep('ptarena:camres'):1080,stream:null,pc:null,sid:'',state:'idle',fps:60,facing:'environment',dev:'',devs:[],zoom:null,real:'',tries:[],wake:null,un:null,err:''};
 function vCam(){
   const st={idle:['','ยังไม่ได้ส่งภาพ'],wait:['warn',camWait()],on:['ok',camOnTxt()],lost:['bad','หลุด กำลังต่อใหม่…']}[CAMP.state];
   return`<div class="campg">
@@ -1139,7 +1139,7 @@ async function camSwap(){
 function camStop(){
   // tells the laptop straight away, instead of leaving it on a frozen picture until the link times out
   if(CAMP.sid)rtcSend(LOCK,{bye:CAMP.sid,offer:null,sid:null});
-  CAMP.locked=false;
+  CAMP.locked=false;CAMP.asks=0;
   try{CAMP.pc?.close()}catch(e){}CAMP.pc=null;CAMP.stream?.getTracks().forEach(t=>t.stop());CAMP.stream=null;CAMP.mic?.getTracks().forEach(t=>t.stop());CAMP.mic=null;CAMP.state='idle';CAMP.real='';
   try{CAMP.wake?.release()}catch(e){}CAMP.wake=null;render();
 }
@@ -1153,7 +1153,7 @@ async function camOffer(){
   camNet(pc);
   pc.onconnectionstatechange=()=>{
     if(pc!==CAMP.pc)return;const cs=pc.connectionState;
-    if(cs==='connected')CAMP.state='on';
+    if(cs==='connected'){CAMP.state='on';CAMP.asks=0}
     else if(cs==='failed'||cs==='disconnected'){CAMP.state='lost';setTimeout(()=>{if(pc===CAMP.pc&&CAMP.stream&&pc.connectionState!=='connected')camOffer()},4000)}
     camStatus();
   };
@@ -1161,11 +1161,17 @@ async function camOffer(){
   // ask the encoder for the full picture and the chosen smoothness; the network may still lower it on weak Wi-Fi
   await camBitrate(pc.getSenders().find(x=>x.track?.kind==='video'));
   await iceDone(pc);if(pc!==CAMP.pc)return;
-  const offer={sid,offer:pc.localDescription.sdp,answer:null,asid:null,t:Date.now()};rtcSend(LOCK,offer);
+  const offer={sid,offer:pc.localDescription.sdp,t:Date.now()};rtcSend(LOCK,{...offer,answer:null,asid:null});
   // the laptop page may open later: say it again until it answers. On the real site each repeat is one write to the
-  // database, so it is quick (every 5 s) for the first minute, while someone stands waiting, then every 30 s
-  let n=0;const again=()=>{if(pc!==CAMP.pc||pc.currentRemoteDescription)return;rtcSend(LOCK,{...offer,t:Date.now()});setTimeout(again,CLOUD?(++n<12?5000:30000):2000)};
-  setTimeout(again,CLOUD?5000:2000);
+  // database, so it is quick (every 5 s) for the first minute, while someone stands waiting, then every 30 s.
+  // A repeat must not carry answer:null, or it would wipe an answer that is on its way.
+  // The desk page answers a request only once, so a request whose answer never arrived would wait for ever:
+  // every fourth time, start over with a new request instead
+  const gap=()=>CLOUD?(CAMP.asks<12?5000:30000):2000;
+  const again=()=>{if(pc!==CAMP.pc||pc.currentRemoteDescription)return;
+    if(++CAMP.asks%4===0)return camOffer();
+    rtcSend(LOCK,{...offer,t:Date.now()});setTimeout(again,gap())};
+  setTimeout(again,gap());
 }
 function tickTimer(){const el=$('#tm');if(!el||!clsOfField(LOCK))return;const t=timerOf(LOCK),ms=tElapsed(t);el.textContent=fmtMs(ms);el.classList.toggle('over',ms>=limitOf(LOCK))}
 function tPress(src){
