@@ -41,7 +41,7 @@ function seed(){
       if(t.inspect?.result==='pass'&&i<done)runs.push(mk(t,1,comps[c.comp]));
     }});
   teams.filter(t=>t.cls==='dl-p').slice(0,2).forEach(t=>runs.push(mk(t,2,comps.dl)));
-  return{venue:'C',rounds:2,pin:'1234',staffPin:'2026',comps,classes,teams,runs,order,timers:{},live:{},clips:{},drive:{url:'',key:''},ts,
+  return{venue:'N',rounds:2,pin:'1234',staffPin:'2026',comps,classes,teams,runs,order,timers:{},live:{},clips:{},drive:{url:'',key:''},ts,
     ui:{view:'overview',field:'A',boardCls:'kb-p',teamQuery:'C004',ckFilter:'all',ckQuery:'',openInspect:null,form:null,pinFor:null,screenIdx:0,adminMsg:'',resetAsk:false}};
 }
 S=seed();
