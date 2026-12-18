@@ -168,6 +168,14 @@ body.control{background:var(--ui-bg);min-height:100vh}
 .custom .colon{font-family:var(--num);font-size:20px;line-height:48px;color:var(--ice-dim)}
 .custom button{margin-left:auto}
 .keys{margin:0;font-size:13px;line-height:1.9;color:var(--ice-dim)}
+.sync{font-size:13px;color:var(--ice-dim);display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--ui-line)}
+.sync .st{display:flex;align-items:center;gap:8px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--ice-dim);flex:none}
+.sync.ok i{background:#4ade80}
+.sync.err i{background:#f87171}
+.sync form{display:flex;gap:8px}
+.sync input{flex:1;width:auto;min-height:40px;font-family:inherit;font-size:15px;text-align:left;padding:0 12px}
+.sync button{min-height:40px;padding:0 14px;font-size:14px}
 .ico{display:flex;align-items:center;justify-content:center;gap:8px}
 .ico svg{width:18px;height:18px;flex:none}
 #mute[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
@@ -265,8 +273,13 @@ input:hover{border-color:var(--ice-dim)}
       <button id="test">ลองเสียง</button>
     </section>
     <p class="keys"><kbd>Space</kbd> เริ่ม/หยุด <kbd>R</kbd> เริ่มใหม่</p>
+    <div class="sync" id="syncBox" hidden>
+      <div class="st"><i></i><span id="syncMsg">กำลังเชื่อมซิงก์ข้ามเครื่อง…</span></div>
+      <form id="syncForm" hidden><input id="syncCode" type="password" placeholder="รหัสเจ้าหน้าที่" autocomplete="off"><button>เชื่อมต่อ</button></form>
+    </div>
   </aside>
 </div>
+<script src="firebase-config.js"></script>
 <script>
 // Time left is always worked out from the clock on the wall (endAt), never by counting ticks,
 // so a reload or a sleeping tab cannot make it drift.
@@ -276,19 +289,24 @@ const $=id=>document.getElementById(id);
 const stage=$('stage'),digits=$('digits'),line=$('line'),band=$('band');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 
-let S;
+let S,clockOffset=0;
+const nowMs=()=>Date.now()+clockOffset;
 // the stored state may come from an older version of this page, so keep only valid fields
-function load(){
-  let raw={};try{raw=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+function sanitize(raw){
+  raw=raw||{};
   const num=(v,d)=>Number.isFinite(v)?v:d;
   const dur=Math.min(MAX,Math.max(1,Math.round(num(raw.dur,1800))));
-  S={dur,left:Math.min(dur*1000,Math.max(0,num(raw.left,dur*1000))),endAt:Math.max(0,num(raw.endAt,0)),
+  return{dur,left:Math.min(dur*1000,Math.max(0,num(raw.left,dur*1000))),endAt:Math.max(0,num(raw.endAt,0)),
     view:VIEWS.includes(raw.view)?raw.view:'poster',look:LOOKS.includes(raw.look)?raw.look:'board',mute:raw.mute===true,ping:Math.max(0,num(raw.ping,0))};
 }
+function load(){
+  let raw={};try{raw=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+  S=sanitize(raw);
+}
 load();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=(push=true)=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(push&&!SCREEN&&window._timerPush)window._timerPush(S)};
 const running=()=>S.endAt>0;
-const left=()=>running()?Math.max(0,S.endAt-Date.now()):S.left;
+const left=()=>running()?Math.max(0,S.endAt-nowMs()):S.left;
 
 // the projector must never sleep; the desk only needs to while a match runs
 let lock=null;
@@ -330,9 +348,9 @@ function sound(kind){if(ac&&ac.state==='running')try{SFX[kind]()}catch(e){}}
 // Each cue belongs to one moment on the wall clock (endAt minus its time left). A cue plays when that moment
 // falls between the previous paint and this one, so it plays once; a reload starts the window at load time,
 // and a moment found more than 1.2 s late (a sleeping tab) is skipped.
-let lastCheck=Date.now(),lastEnd=0,lastPing=S.ping;
+let lastCheck=nowMs(),lastEnd=0,lastPing=S.ping;
 function cues(ms){
-  const now=Date.now();
+  const now=nowMs();
   // after the desk records the finish (endAt 0, left 0), the end moment is still the last endAt seen
   if(running())lastEnd=S.endAt;else if(ms>0)lastEnd=0;
   if(lastEnd&&!S.mute){
@@ -394,7 +412,15 @@ liven();addEventListener('resize',liven);
 
 function fill(){$('hh').value=Math.floor(S.dur/3600);$('mm').value=String(Math.floor(S.dur/60)%60).padStart(2,'0');$('ss').value=String(S.dur%60).padStart(2,'0')}
 let lastDur=S.dur;
-function sync(){load();if(!SCREEN&&S.dur!==lastDur)fill();awake();paint()}
+function sync(){load();if(!SCREEN&&S.dur!==lastDur){lastDur=S.dur;fill()}awake();paint()}
+window._timerApply=(raw,offset)=>{
+  if(typeof offset==='number'&&Number.isFinite(offset)){clockOffset=offset;lastCheck=nowMs()}
+  S=sanitize(raw);
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(!SCREEN&&S.dur!==lastDur){lastDur=S.dur;fill()}
+  awake();paint();
+};
+window._timerState=()=>S;
 addEventListener('storage',e=>{if(e.key===KEY||e.key===null)sync()});
 addEventListener('focus',sync);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){lock=null;sync()}});
@@ -444,6 +470,85 @@ if(SCREEN){
   fill();paint();
 }
 awake();
+</script>
+<script type="module">
+// Cross-device sync over Firebase (app/timer): any TV or OBS browser source can read without signing in;
+// the control desk writes once signed in as staff (reusing the #staff session on the same browser).
+if(window.PT_FIREBASE){
+  const SCREEN=location.hash==='#screen';
+  const DEV=Math.random().toString(36).slice(2,10);
+  const box=document.getElementById('syncBox'),msg=document.getElementById('syncMsg'),form=document.getElementById('syncForm'),inp=document.getElementById('syncCode');
+  const setStatus=(cls,text,ask=false)=>{if(!box)return;box.hidden=false;box.className='sync'+(cls?' '+cls:'');msg.textContent=text;form.hidden=!ask};
+  if(!SCREEN)setStatus('','กำลังเชื่อมซิงก์ข้ามเครื่อง…');
+  try{
+    const [{initializeApp},{getFirestore,doc,onSnapshot,setDoc,getDoc},{getAuth,onAuthStateChanged,signInAnonymously}]=await Promise.all([
+      import('https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js'),
+      import('https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js')
+    ]);
+    const app=initializeApp(window.PT_FIREBASE);
+    const db=getFirestore(app);
+    const timerRef=doc(db,'app','timer');
+    let canWrite=false,uid=null,seenRemote=false;
+
+    const push=s=>{
+      if(!canWrite)return;
+      setDoc(timerRef,{...s,sentAt:Date.now(),by:DEV}).then(
+        ()=>setStatus('ok','ซิงก์ข้ามเครื่องแล้ว (TV / OBS รับตามทันที)'),
+        e=>{
+          if(e?.code==='permission-denied'){canWrite=false;setStatus('err','ใส่รหัสเจ้าหน้าที่เพื่อซิงก์ข้ามเครื่อง',true)}
+          else setStatus('err','ส่งซิงก์ไม่สำเร็จ · เช็กอินเทอร์เน็ต');
+        }
+      );
+    };
+    window._timerPush=push;
+
+    onSnapshot(timerRef,snap=>{
+      if(!snap.exists()){
+        if(!SCREEN&&canWrite&&!seenRemote){seenRemote=true;push(window._timerState())}
+        return;
+      }
+      seenRemote=true;
+      const d=snap.data()||{};
+      if(d.by===DEV)return;
+      const offset=(SCREEN&&!snap.metadata.fromCache&&Number.isFinite(d.sentAt))?d.sentAt-Date.now():undefined;
+      window._timerApply(d,offset);
+    },()=>{if(!SCREEN)setStatus('err','ต่อซิงก์ไม่ได้ · ใช้เฉพาะในเครื่องนี้')});
+
+    if(!SCREEN){
+      const auth=getAuth(app);
+      onAuthStateChanged(auth,async u=>{
+        if(!u){signInAnonymously(auth).catch(()=>setStatus('err','ต่อซิงก์ไม่ได้ · ใช้เฉพาะในเครื่องนี้'));return}
+        uid=u.uid;
+        try{
+          const st=await getDoc(doc(db,'staff',uid));
+          if(st.exists()){
+            canWrite=true;
+            setStatus('ok','ซิงก์ข้ามเครื่องแล้ว (TV / OBS รับตามทันที)');
+            if(!seenRemote)push(window._timerState());
+          }else{
+            setStatus('','ใส่รหัสเจ้าหน้าที่ 1 ครั้ง เพื่อซิงก์ข้ามเครื่อง',true);
+          }
+        }catch(e){setStatus('','ใส่รหัสเจ้าหน้าที่ 1 ครั้ง เพื่อซิงก์ข้ามเครื่อง',true)}
+      });
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        const code=inp.value.trim();if(!code||!uid)return;
+        setStatus('','กำลังตรวจรหัส…');
+        try{
+          await setDoc(doc(db,'staff',uid),{code});
+          canWrite=true;inp.value='';
+          push(window._timerState());
+        }catch(err){
+          setStatus('err','รหัสเจ้าหน้าที่ไม่ถูกต้อง',true);
+          inp.focus();inp.select();
+        }
+      };
+    }
+  }catch(e){
+    if(!SCREEN)setStatus('err','ไม่มีเน็ต · คุมได้เฉพาะในเครื่องนี้');
+  }
+}
 </script>
 </body>
 </html>
