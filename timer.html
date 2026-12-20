@@ -232,6 +232,13 @@ body.note .note-box{display:flex;flex-direction:column;align-items:flex-end;gap:
   border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px);text-align:right}
 .note-box p{margin:0;font-size:17px;font-weight:500;line-height:1.35;color:rgba(255,255,255,.9)}
 .note-box b{font-family:var(--num);font-size:21px;font-weight:700;letter-spacing:.03em;color:var(--gold);line-height:1.25}
+/* bottom-left VAR badge (#note-left): same text as #note, mirrored to bottom-left */
+html:has(body.note-left),body.note-left{background:transparent;overflow:hidden}
+body.note-left .fill,body.note-left .stage,body.note-left .app,body.note-left .hint{display:none!important}
+body.note-left .note-box{display:flex;flex-direction:column;align-items:flex-start;gap:3px;
+  position:fixed;left:3.2vw;bottom:3.2vh;padding:12px 20px;
+  background:rgba(11,16,26,.82);border:1px solid rgba(255,255,255,.14);border-left:4px solid var(--gold);
+  border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px);text-align:left}
 /* bottom-left schedule badge (#sched): mirror of #note for morning practice notice */
 html:has(body.sched),body.sched{background:transparent;overflow:hidden}
 body.sched .fill,body.sched .stage,body.sched .app,body.sched .hint{display:none!important}
@@ -248,7 +255,7 @@ body.sched .sched-box{display:flex;flex-direction:column;align-items:flex-start;
 </style>
 </head>
 <body>
-<script>document.body.className=location.hash==='#screen'?'screen':location.hash==='#mini'?'mini':location.hash==='#note'?'note':location.hash==='#sched'?'sched':'control'</script>
+<script>document.body.className=location.hash==='#screen'?'screen':location.hash==='#mini'?'mini':location.hash==='#note'?'note':location.hash==='#note-left'?'note-left':location.hash==='#sched'?'sched':'control'</script>
 <div class="note-box" aria-live="off"><p>แข่งหลายสนามพร้อมกัน · ดูผลสดและ VAR ย้อนหลังทุกสนาม</p><b>pt-robotics.com/competition/2026/live</b></div>
 <div class="sched-box" aria-live="off"><p>ช่วงซ้อมและเตรียมหุ่นยนต์</p><b>เริ่มการแข่งขันจริง 13:00 น.</b></div>
 <div class="fill" aria-hidden="true"></div>
@@ -323,7 +330,7 @@ body.sched .sched-box{display:flex;flex-direction:column;align-items:flex-start;
 // Time left is always worked out from the clock on the wall (endAt), never by counting ticks,
 // so a reload or a sleeping tab cannot make it drift.
 const KEY='pt-timer',PRESETS=[[1800,'30 นาที'],[3600,'1 ชม.'],[10800,'3 ชม.']],MAX=99*3600+59*60+59,VIEWS=['poster','clock'],LOOKS=['board','poster','full','digits'];
-const SCREEN=location.hash==='#screen',MINI=location.hash==='#mini',NOTE=location.hash==='#note'||location.hash==='#sched',VIEW_ONLY=SCREEN||MINI||NOTE;
+const SCREEN=location.hash==='#screen',MINI=location.hash==='#mini',NOTE=location.hash==='#note'||location.hash==='#note-left'||location.hash==='#sched',VIEW_ONLY=SCREEN||MINI||NOTE;
 const $=id=>document.getElementById(id);
 const stage=$('stage'),digits=$('digits'),line=$('line'),band=$('band');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
@@ -516,7 +523,7 @@ awake();
 <script type="module">
 // Cross-device sync over Firebase (app/timer): any TV or OBS browser source can read without signing in;
 // the control desk writes once signed in as staff (reusing the #staff session on the same browser).
-if(window.PT_FIREBASE&&location.hash!=='#note'&&location.hash!=='#sched'){
+if(window.PT_FIREBASE&&location.hash!=='#note'&&location.hash!=='#note-left'&&location.hash!=='#sched'){
   const VIEW_ONLY=location.hash==='#screen'||location.hash==='#mini';
   const DEV=Math.random().toString(36).slice(2,10);
   const box=document.getElementById('syncBox'),msg=document.getElementById('syncMsg'),form=document.getElementById('syncForm'),inp=document.getElementById('syncCode');
