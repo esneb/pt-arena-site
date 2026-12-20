@@ -509,7 +509,7 @@ if(window.PT_FIREBASE){
     const app=initializeApp(window.PT_FIREBASE);
     const db=getFirestore(app);
     const timerRef=doc(db,'app','timer');
-    let canWrite=false,uid=null,seenRemote=false;
+    let canWrite=false,uid=null;
 
     const push=s=>{
       if(!canWrite)return;
@@ -523,19 +523,16 @@ if(window.PT_FIREBASE){
     };
     window._timerPush=push;
 
-    onSnapshot(timerRef,snap=>{
-      if(!snap.exists()){
-        if(!VIEW_ONLY&&canWrite&&!seenRemote){seenRemote=true;push(window._timerState())}
-        return;
-      }
-      seenRemote=true;
-      const d=snap.data()||{};
-      if(d.by===DEV)return;
-      const offset=(VIEW_ONLY&&!snap.metadata.fromCache&&Number.isFinite(d.sentAt))?d.sentAt-Date.now():undefined;
-      window._timerApply(d,offset);
-    },()=>{if(!VIEW_ONLY)setStatus('err','ต่อซิงก์ไม่ได้ · ใช้เฉพาะในเครื่องนี้')});
-
-    if(!VIEW_ONLY){
+    // Only display views (#screen, #mini) pull from Firebase; the control desk is always the source of truth
+    // so reloading the desk never lets an older cloud state overwrite a running match.
+    if(VIEW_ONLY){
+      onSnapshot(timerRef,snap=>{
+        if(!snap.exists())return;
+        const d=snap.data()||{};
+        const offset=(!snap.metadata.fromCache&&Number.isFinite(d.sentAt))?d.sentAt-Date.now():undefined;
+        window._timerApply(d,offset);
+      });
+    }else{
       const auth=getAuth(app);
       onAuthStateChanged(auth,async u=>{
         if(!u){signInAnonymously(auth).catch(()=>setStatus('err','ต่อซิงก์ไม่ได้ · ใช้เฉพาะในเครื่องนี้'));return}
@@ -544,8 +541,7 @@ if(window.PT_FIREBASE){
           const st=await getDoc(doc(db,'staff',uid));
           if(st.exists()){
             canWrite=true;
-            setStatus('ok','ซิงก์ข้ามเครื่องแล้ว (TV / OBS รับตามทันที)');
-            if(!seenRemote)push(window._timerState());
+            push(window._timerState());
           }else{
             setStatus('','ใส่รหัสเจ้าหน้าที่ 1 ครั้ง เพื่อซิงก์ข้ามเครื่อง',true);
           }
