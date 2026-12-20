@@ -205,13 +205,30 @@ input{width:62px;text-align:center;font-family:var(--num);font-size:20px;padding
 input:hover{border-color:var(--ice-dim)}
 
 @media (max-width:900px){.app{grid-template-columns:1fr}}
+/* mini OBS badge (#mini): transparent page with a compact top-right HUD matching the LIVE badge */
+html:has(body.mini),body.mini{background:transparent;overflow:hidden}
+body.mini .fill,body.mini .app,body.mini .hint{display:none!important}
+body.mini .stage{position:fixed;top:3.2vh;right:3.2vw;width:auto;height:auto;aspect-ratio:auto;
+  background:rgba(11,16,26,.82);border:1px solid rgba(255,255,255,.14);border-radius:4px;
+  padding:10px 22px 14px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px);
+  overflow:hidden;container-type:normal}
+body.mini .band{position:static;inset:auto;height:auto;transform:none;background:none;border:none;pointer-events:auto}
+body.mini .event,body.mini .tag small,body.mini .over-msg{display:none!important}
+body.mini .row{position:static;inset:auto;flex-direction:column;align-items:flex-end;gap:2px;opacity:1;translate:none}
+body.mini .tag{font-size:13px;font-weight:500;letter-spacing:.06em;color:rgba(255,255,255,.75);text-align:right;line-height:1.2}
+body.mini .digits{display:flex!important;font-size:48px;line-height:1.05;color:var(--gold);text-shadow:0 2px 8px rgba(0,0,0,.5)}
+body.mini .digits b{width:.62em}
+body.mini .digits i{width:.26em}
+body.mini .stage.near .digits,body.mini .stage.last .digits,body.mini .stage.over .digits{color:var(--red)}
+body.mini .line{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--gold);opacity:1;translate:none}
+body.mini .stage.near .line,body.mini .stage.last .line,body.mini .stage.over .line{background:var(--red)}
 @media (prefers-reduced-motion:reduce){
   .stage.live .band,.stage.live .row,.stage.live .line,.stage.live .digits,.stage.live .tag,.stage.live .tag small,.stage.live .over-msg>*,.hint,button{transition:none}
 }
 </style>
 </head>
 <body>
-<script>document.body.className=location.hash==='#screen'?'screen':'control'</script>
+<script>document.body.className=location.hash==='#screen'?'screen':location.hash==='#mini'?'mini':'control'</script>
 <div class="fill" aria-hidden="true"></div>
 <main class="stage" id="stage">
   <div class="band" id="band">
@@ -284,7 +301,7 @@ input:hover{border-color:var(--ice-dim)}
 // Time left is always worked out from the clock on the wall (endAt), never by counting ticks,
 // so a reload or a sleeping tab cannot make it drift.
 const KEY='pt-timer',PRESETS=[[1800,'30 นาที'],[3600,'1 ชม.'],[10800,'3 ชม.']],MAX=99*3600+59*60+59,VIEWS=['poster','clock'],LOOKS=['board','poster','full','digits'];
-const SCREEN=location.hash==='#screen';
+const SCREEN=location.hash==='#screen',MINI=location.hash==='#mini',VIEW_ONLY=SCREEN||MINI;
 const $=id=>document.getElementById(id);
 const stage=$('stage'),digits=$('digits'),line=$('line'),band=$('band');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
@@ -304,7 +321,7 @@ function load(){
   S=sanitize(raw);
 }
 load();
-const save=(push=true)=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(push&&!SCREEN&&window._timerPush)window._timerPush(S)};
+const save=(push=true)=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(push&&!VIEW_ONLY&&window._timerPush)window._timerPush(S)};
 const running=()=>S.endAt>0;
 const left=()=>running()?Math.max(0,S.endAt-nowMs()):S.left;
 
@@ -367,7 +384,7 @@ function cues(ms){
 let shown='',wasOver=null,lookShown=null;
 function paint(){
   const ms=left(),sec=Math.ceil(ms/1000),over=ms<=0;
-  if(over&&running()&&!SCREEN){S.endAt=0;S.left=0;save();awake()}
+  if(over&&running()&&!VIEW_ONLY){S.endAt=0;S.left=0;save();awake()}
   if(SCREEN)cues(ms);
   // a time set to an hour or more keeps its hour digit to the end, so the digits never change size mid-count
   const two=n=>String(n).padStart(2,'0'),hours=S.dur>=3600;
@@ -381,14 +398,15 @@ function paint(){
   }
   const st=stage.classList,clock=S.view==='clock';
   // a new look appears at once; its parts must not slide in from where the old look had them
-  if(S.look!==lookShown){if(lookShown!==null)liven();lookShown=S.look;LOOKS.forEach(l=>st.toggle('look-'+l,l===S.look));
+  if(!MINI&&S.look!==lookShown){if(lookShown!==null)liven();lookShown=S.look;LOOKS.forEach(l=>st.toggle('look-'+l,l===S.look));
     document.documentElement.classList.toggle('bare',SCREEN&&S.look==='digits')}
   st.toggle('clock',clock);st.toggle('over',over);st.toggle('last',!over&&sec<=5&&ms<S.dur*1000);st.toggle('big',ms<=60000);st.toggle('near',!over&&ms<=S.dur*1000/6);
-  band.setAttribute('aria-hidden',!clock);
+  band.setAttribute('aria-hidden',!MINI&&!clock);
   line.style.transform='scaleX('+(over?0:ms/(S.dur*1000)).toFixed(4)+')';
-  if(over&&wasOver===false&&!reduce.matches)
+  if(!MINI&&over&&wasOver===false&&!reduce.matches)
     $('overMsg').animate([{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:520,easing:'cubic-bezier(.2,1.5,.4,1)'});
   wasOver=over;
+  if(MINI)return;
   if(SCREEN){$('soundHint').classList.toggle('on',!S.mute&&!(ac&&ac.state==='running'));return}
   $('mute').setAttribute('aria-pressed',!S.mute);
   const go=$('go');
@@ -412,12 +430,12 @@ liven();addEventListener('resize',liven);
 
 function fill(){$('hh').value=Math.floor(S.dur/3600);$('mm').value=String(Math.floor(S.dur/60)%60).padStart(2,'0');$('ss').value=String(S.dur%60).padStart(2,'0')}
 let lastDur=S.dur;
-function sync(){load();if(!SCREEN&&S.dur!==lastDur){lastDur=S.dur;fill()}awake();paint()}
+function sync(){load();if(!VIEW_ONLY&&S.dur!==lastDur){lastDur=S.dur;fill()}awake();paint()}
 window._timerApply=(raw,offset)=>{
   if(typeof offset==='number'&&Number.isFinite(offset)){clockOffset=offset;lastCheck=nowMs()}
   S=sanitize(raw);
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
-  if(!SCREEN&&S.dur!==lastDur){lastDur=S.dur;fill()}
+  if(!VIEW_ONLY&&S.dur!==lastDur){lastDur=S.dur;fill()}
   awake();paint();
 };
 window._timerState=()=>S;
@@ -427,7 +445,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){lock=null
 addEventListener('hashchange',()=>location.reload());
 const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
 
-if(SCREEN){
+if(MINI){
+  document.querySelector('.app').remove();document.querySelector('.fill').remove();$('hint').remove();$('soundHint').remove();
+}else if(SCREEN){
   document.querySelector('.app').remove();
   const hint=$('hint');let hide;
   const showHint=()=>{if(document.fullscreenElement)return;hint.classList.add('on');clearTimeout(hide);hide=setTimeout(()=>hint.classList.remove('on'),4000)};
@@ -475,11 +495,11 @@ awake();
 // Cross-device sync over Firebase (app/timer): any TV or OBS browser source can read without signing in;
 // the control desk writes once signed in as staff (reusing the #staff session on the same browser).
 if(window.PT_FIREBASE){
-  const SCREEN=location.hash==='#screen';
+  const VIEW_ONLY=location.hash==='#screen'||location.hash==='#mini';
   const DEV=Math.random().toString(36).slice(2,10);
   const box=document.getElementById('syncBox'),msg=document.getElementById('syncMsg'),form=document.getElementById('syncForm'),inp=document.getElementById('syncCode');
   const setStatus=(cls,text,ask=false)=>{if(!box)return;box.hidden=false;box.className='sync'+(cls?' '+cls:'');msg.textContent=text;form.hidden=!ask};
-  if(!SCREEN)setStatus('','กำลังเชื่อมซิงก์ข้ามเครื่อง…');
+  if(!VIEW_ONLY)setStatus('','กำลังเชื่อมซิงก์ข้ามเครื่อง…');
   try{
     const [{initializeApp},{getFirestore,doc,onSnapshot,setDoc,getDoc},{getAuth,onAuthStateChanged,signInAnonymously}]=await Promise.all([
       import('https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js'),
@@ -505,17 +525,17 @@ if(window.PT_FIREBASE){
 
     onSnapshot(timerRef,snap=>{
       if(!snap.exists()){
-        if(!SCREEN&&canWrite&&!seenRemote){seenRemote=true;push(window._timerState())}
+        if(!VIEW_ONLY&&canWrite&&!seenRemote){seenRemote=true;push(window._timerState())}
         return;
       }
       seenRemote=true;
       const d=snap.data()||{};
       if(d.by===DEV)return;
-      const offset=(SCREEN&&!snap.metadata.fromCache&&Number.isFinite(d.sentAt))?d.sentAt-Date.now():undefined;
+      const offset=(VIEW_ONLY&&!snap.metadata.fromCache&&Number.isFinite(d.sentAt))?d.sentAt-Date.now():undefined;
       window._timerApply(d,offset);
-    },()=>{if(!SCREEN)setStatus('err','ต่อซิงก์ไม่ได้ · ใช้เฉพาะในเครื่องนี้')});
+    },()=>{if(!VIEW_ONLY)setStatus('err','ต่อซิงก์ไม่ได้ · ใช้เฉพาะในเครื่องนี้')});
 
-    if(!SCREEN){
+    if(!VIEW_ONLY){
       const auth=getAuth(app);
       onAuthStateChanged(auth,async u=>{
         if(!u){signInAnonymously(auth).catch(()=>setStatus('err','ต่อซิงก์ไม่ได้ · ใช้เฉพาะในเครื่องนี้'));return}
@@ -546,7 +566,7 @@ if(window.PT_FIREBASE){
       };
     }
   }catch(e){
-    if(!SCREEN)setStatus('err','ไม่มีเน็ต · คุมได้เฉพาะในเครื่องนี้');
+    if(!VIEW_ONLY)setStatus('err','ไม่มีเน็ต · คุมได้เฉพาะในเครื่องนี้');
   }
 }
 </script>
