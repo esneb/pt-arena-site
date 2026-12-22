@@ -249,6 +249,11 @@ body.sched .sched-box{display:flex;flex-direction:column;align-items:flex-start;
   border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px);text-align:left}
 .sched-box p{margin:0;font-size:17px;font-weight:500;line-height:1.35;color:rgba(255,255,255,.9)}
 .sched-box b{font-size:21px;font-weight:700;letter-spacing:.02em;color:var(--gold);line-height:1.25}
+/* full-screen picture display (#pic): shows bracket.webp edge-to-edge for TV/projector/OBS */
+html:has(body.pic),body.pic{background:#041029;overflow:hidden;cursor:none}
+body.pic .fill,body.pic .stage,body.pic .app,body.pic .hint{display:none!important}
+.pic-full{display:none}
+body.pic .pic-full{display:block;position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#041029}
 /* bottom-right schedule badge (#sched-right): same text as #sched, mirrored to bottom-right */
 html:has(body.sched-right),body.sched-right{background:transparent;overflow:hidden}
 body.sched-right .fill,body.sched-right .stage,body.sched-right .app,body.sched-right .hint{display:none!important}
@@ -262,7 +267,8 @@ body.sched-right .sched-box{display:flex;flex-direction:column;align-items:flex-
 </style>
 </head>
 <body>
-<script>document.body.className=location.hash==='#screen'?'screen':location.hash==='#mini'?'mini':location.hash==='#note'?'note':location.hash==='#note-left'?'note-left':location.hash==='#sched'?'sched':location.hash==='#sched-right'?'sched-right':'control'</script>
+<script>document.body.className=location.hash==='#screen'?'screen':location.hash==='#mini'?'mini':location.hash==='#note'?'note':location.hash==='#note-left'?'note-left':location.hash==='#sched'?'sched':location.hash==='#sched-right'?'sched-right':location.hash==='#pic'?'pic':'control'</script>
+<img class="pic-full" src="bracket.webp" alt="สายการแข่งขัน">
 <div class="note-box" aria-live="off"><p>แข่งหลายสนามพร้อมกัน · ดูผลสดและ VAR ย้อนหลังทุกสนาม</p><b>pt-robotics.com/competition/2026/live</b></div>
 <div class="sched-box" aria-live="off"><p>ช่วงซ้อมและเตรียมหุ่นยนต์</p><b>เริ่มการแข่งขันจริง 13:00 น.</b></div>
 <div class="fill" aria-hidden="true"></div>
@@ -337,7 +343,7 @@ body.sched-right .sched-box{display:flex;flex-direction:column;align-items:flex-
 // Time left is always worked out from the clock on the wall (endAt), never by counting ticks,
 // so a reload or a sleeping tab cannot make it drift.
 const KEY='pt-timer',PRESETS=[[1800,'30 นาที'],[3600,'1 ชม.'],[10800,'3 ชม.']],MAX=99*3600+59*60+59,VIEWS=['poster','clock'],LOOKS=['board','poster','full','digits'];
-const SCREEN=location.hash==='#screen',MINI=location.hash==='#mini',NOTE=location.hash==='#note'||location.hash==='#note-left'||location.hash==='#sched'||location.hash==='#sched-right',VIEW_ONLY=SCREEN||MINI||NOTE;
+const SCREEN=location.hash==='#screen',MINI=location.hash==='#mini',PIC=location.hash==='#pic',NOTE=location.hash==='#note'||location.hash==='#note-left'||location.hash==='#sched'||location.hash==='#sched-right'||PIC,VIEW_ONLY=SCREEN||MINI||NOTE;
 const $=id=>document.getElementById(id);
 const stage=$('stage'),digits=$('digits'),line=$('line'),band=$('band');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
@@ -483,6 +489,7 @@ const full=()=>document.fullscreenElement?document.exitFullscreen():document.doc
 
 if(MINI||NOTE){
   document.querySelector('.app').remove();document.querySelector('.fill').remove();$('hint').remove();$('soundHint').remove();
+  if(PIC){addEventListener('dblclick',full);addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)full()})}
 }else if(SCREEN){
   document.querySelector('.app').remove();
   const hint=$('hint');let hide;
@@ -530,7 +537,7 @@ awake();
 <script type="module">
 // Cross-device sync over Firebase (app/timer): any TV or OBS browser source can read without signing in;
 // the control desk writes once signed in as staff (reusing the #staff session on the same browser).
-if(window.PT_FIREBASE&&location.hash!=='#note'&&location.hash!=='#note-left'&&location.hash!=='#sched'&&location.hash!=='#sched-right'){
+if(window.PT_FIREBASE&&location.hash!=='#note'&&location.hash!=='#note-left'&&location.hash!=='#sched'&&location.hash!=='#sched-right'&&location.hash!=='#pic'){
   const VIEW_ONLY=location.hash==='#screen'||location.hash==='#mini';
   const DEV=Math.random().toString(36).slice(2,10);
   const box=document.getElementById('syncBox'),msg=document.getElementById('syncMsg'),form=document.getElementById('syncForm'),inp=document.getElementById('syncCode');
