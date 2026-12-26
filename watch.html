@@ -194,7 +194,8 @@ function draw(tapped){
 }
 function pick(c,tapped){cur=c;if(tapped)history.replaceState(null,'','#'+c.id);draw(tapped)}
 function take(d){
-  all=(d?.channels||[]).filter(c=>c&&c.id&&c.name);open=all.filter(c=>c.on&&(c.clip||ytId(c.url)));
+  // the saved list keeps the words it was saved with until the desk saves again
+  all=(d?.channels||[]).filter(c=>c&&c.id&&c.name).map(c=>c.id==='main'?{...c,sub:'บรรยากาศภายในงาน'}:c);open=all.filter(c=>c.on&&(c.clip||ytId(c.url)));
   if(!cur)cur=all.find(c=>c.id.toLowerCase()===wanted())||open[0]||null;
   draw(false);
 }
@@ -214,7 +215,7 @@ const note=(h,l)=>{if(!shown)$('screen').replaceChildren(...card(h,l))};
 $('share').hidden=true;note('กำลังโหลด…');
 if(HERE&&Q.has('demo')){
   const c=(id,name,sub,f)=>({id,name,sub,on:true,clip:'stream/broll/'+encodeURIComponent(f)+'.mp4'});
-  take({channels:[c('main','รายการหลัก','ภาพรวมทั้งงาน','2026-10-19 16-50-35'),c('T1','KidsBiT','ประถม · มัธยม','2026-10-19 15-46-25'),c('T2','กู้ภัย','ประถม · มัธยม สนาม A','2026-10-19 16-08-29')]});
+  take({channels:[c('main','รายการหลัก','บรรยากาศภายในงาน','2026-10-19 16-50-35'),c('T1','KidsBiT','ประถม · มัธยม','2026-10-19 15-46-25'),c('T2','กู้ภัย','ประถม · มัธยม สนาม A','2026-10-19 16-08-29')]});
 }else if(Q.has('local')){
   const read=()=>{let d=null;try{d=JSON.parse(localStorage.getItem('ptarena:watch'))}catch(e){}take(d)};
   read();addEventListener('storage',e=>{if(e.key==='ptarena:watch')read()});

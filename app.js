@@ -1825,7 +1825,7 @@ const OAROAM={live:[],shown:'',pick:'',t:0,k:'',un:null};
 function oaRoamWatch(){if(OAROAM.un)return;OAROAM.un=rtcWatch(ROAMCTL,d=>{if(!d)return;Object.assign(OAROAM,{live:d.live??OAROAM.live,shown:d.shown??OAROAM.shown,pick:d.pick??OAROAM.pick,t:d.t??OAROAM.t});const k=JSON.stringify([OAROAM.live,OAROAM.shown,OAROAM.pick]);if(k!==OAROAM.k){OAROAM.k=k;oaDraw()}})||null}
 /* Viewers' channels: watch.html shows the ones switched on here. The whole list lives in one public document (app/watch);
    in sample mode it stays in this browser. The tables follow RoboArena's field list for the Northeastern event. */
-const WATCH_CHS=[{id:'main',name:'รายการหลัก',sub:'ภาพรวมทั้งงาน'},{id:'T1',name:'KidsBiT',sub:'ประถม · มัธยม'},{id:'T2',name:'กู้ภัย',sub:'ประถม · มัธยม สนาม A'},
+const WATCH_CHS=[{id:'main',name:'รายการหลัก',sub:'บรรยากาศภายในงาน'},{id:'T1',name:'KidsBiT',sub:'ประถม · มัธยม'},{id:'T2',name:'กู้ภัย',sub:'ประถม · มัธยม สนาม A'},
   {id:'T3',name:'ดิลิฟเวอร์ลี่',sub:'ประถม · มัธยมต้น'},{id:'T4',name:'กู้ภัย',sub:'มัธยม สนาม B'},{id:'T7',name:'ดิลิฟเวอร์ลี่',sub:'มัธยมปลาย'}];
 const WATCH_KEY='ptarena:watch',watchYt=u=>(/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/)|studio\.youtube\.com\/video\/|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(u||'')||[])[1];
 const OAW={chs:null,un:null};
