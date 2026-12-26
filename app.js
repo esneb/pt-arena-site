@@ -189,7 +189,7 @@ function render(){
   const typing=document.activeElement?.id==='tfind';
   $('#view').innerHTML=map[v]();if(typing){const i=$('#tfind');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
   if(ROLE==='view')noteCheck();
-  if(v==='checkin')renderCkList();if(v==='judge'){tickSW();sigAfter()}if(v==='timer')timerAfter();if(v==='cam')camAfter();if(v==='screen')clock();}
+  if(v==='checkin')renderCkList();if(v==='judge'){tickSW();sigAfter()}if(v==='timer')timerAfter();if(v==='cam')camAfter();fcVideos();if(v==='screen')clock();}
 
 /* ---------- overview ---------- */
 function vOverview(){
@@ -1113,6 +1113,7 @@ function camNet(pc){
       // enough for this picture: about 4 Mbps for 720p and 8 for 1080p at 30 fps, half as much again at 60
       const atCap=mbps>=camCap()/1e6*0.85,enough=mbps>=(r.frameHeight>=1000||r.frameWidth>=1900?8:r.frameHeight>=700||r.frameWidth>=1200?4:2)*((r.framesPerSecond||30)>40?1.5:1);
       const why=atCap?'ถึงค่าสูงสุดที่ตั้งไว้ '+(camCap()/1e6).toFixed(0)+' Mbps (ปกติ)':enough&&r.qualityLimitationReason==='bandwidth'?'ส่งได้เต็มที่แล้ว (พอสำหรับภาพขนาดนี้)':{bandwidth:'เน็ตช้า',cpu:'เครื่องไม่ไหว (ร้อนหรือช้า)',other:'อื่นๆ',none:'ไม่ติดอะไร'}[r.qualityLimitationReason]||'';
+      CAMP.out=r.frameWidth?{w:r.frameWidth,h:r.frameHeight,fps:Math.round(r.framesPerSecond||0),mbps:+mbps.toFixed(1)}:null;
       CAMP.net=r.frameWidth?`กำลังส่ง ${r.frameWidth} × ${r.frameHeight} · ${Math.round(r.framesPerSecond||0)} fps · ${mbps.toFixed(1)} Mbps${why?' · ติดที่: '+why:''}${r.encoderImplementation?' · '+r.encoderImplementation:''}`:'';
       last=r;
     })}catch(e){}
@@ -1176,6 +1177,53 @@ function camRead(){
     if(c&&c.max>c.min&&(!m||(cap[m]||[]).includes('manual')))CAMP.adj[k]={min:c.min,max:c.max,step:c.step||(c.max-c.min)/100,val:s[k]??c.min}});
   CAMP.real=`${s.width||'?'} × ${s.height||'?'}${s.frameRate?' · '+Math.round(s.frameRate)+' fps':''}${cap.frameRate?.max?` (กล้องรองรับสูงสุด ${Math.round(cap.frameRate.max)} fps${cap.width?.max?' · '+cap.width.max+' × '+cap.height.max:''})`:''}`;
 }
+// turns one knob; back to automatic for focus, light and colour. Rejects when the camera refuses
+const camAdj=(k,v)=>{const m=CAM_ADJ_MODE[k];if(CAMP.adj[k])CAMP.adj[k].val=v;return CAMP.stream.getVideoTracks()[0].applyConstraints({advanced:[m?{[m]:'manual',[k]:v}:{[k]:v}]})};
+async function camAuto(){
+  const tr=CAMP.stream?.getVideoTracks()[0],cap=tr?.getCapabilities?.()||{},free={};
+  Object.values(CAM_ADJ_MODE).forEach(m=>{if((cap[m]||[]).includes('continuous'))free[m]='continuous'});
+  if(!tr||!Object.keys(free).length)return;
+  await tr.applyConstraints({advanced:[free]}).catch(()=>{});camRead();render();
+}
+/* A field phone answers to the desk: it says how it is doing and carries out orders, so nobody has to walk to the table.
+   The two meet in a second note beside the camera's own one. Its name is the link's key backwards and it uses the same
+   entries (offer = the phone's report, answer = the desk's order), so the database rules for camera links cover it. */
+const ctlCh=(ch,key)=>key?openCh(ch,[...key].reverse().join('')):ch+'_CTL';
+const FCT={un:null,ch:'',k:'',at:0,say:'',busy:false},FCT_DID='ptarena:camdid',FCT_GO='ptarena:camgo';
+// read once as the page opens: the page about to be refreshed must not use up its own note
+FCT.go=!!sessionStorage.getItem(FCT_GO);sessionStorage.removeItem(FCT_GO);
+function fctReport(){
+  return{st:CAMP.state,out:CAMP.state==='on'?CAMP.out||null:null,err:CAMP.err,res:CAMP.res,lock:CAMP.locked,hid:document.hidden,
+    bat:BATT?Math.round(BATT.level*100):null,chg:BATT?BATT.charging:null,dev:/iphone|ipad/i.test(navigator.userAgent)?'iPhone':/android/i.test(navigator.userAgent)?'Android':'',
+    adj:CAMP.stream?Object.fromEntries(Object.entries(CAMP.adj).map(([k,a])=>[k,[a.min,a.max,a.step,a.val]])):{},did:keep(FCT_DID)||'',say:FCT.say,at:Math.round(nowS())};
+}
+function fctTick(force){
+  if(ROLE!=='cam'||!isFieldCam(LOCK)||!READY||needGate())return;
+  const ch=ctlCh(LOCK,camKeyed()?CAMKEY:'');
+  if(ch!==FCT.ch){FCT.un?.();FCT.ch=ch;FCT.k='';FCT.un=rtcWatch(ch,fctOrder)||null;if(!FCT.un)FCT.ch=''}
+  // the desk asked for a fresh page: the camera starts again by itself where the phone still allows it
+  if(FCT.go&&(!CAMKEY||CAMKEYOK)){FCT.go=false;if(!CAMP.stream)camStart()}
+  const d=fctReport(),k=JSON.stringify([d.st,d.err,d.res,d.lock,d.hid,d.chg,d.bat==null?null:Math.floor(d.bat/10),d.adj,d.did,d.say,!!d.out]);
+  if(!force&&k===FCT.k&&Date.now()-FCT.at<30000)return;
+  FCT.k=k;FCT.at=Date.now();rtcSend(ch,{offer:JSON.stringify(d),sid:'phone',t:Date.now()});
+}
+async function fctOrder(d){
+  let c=null;try{c=JSON.parse(d?.answer||'')}catch(e){}
+  if(!c?.id||c.id===keep(FCT_DID)||FCT.busy||Math.abs(nowS()-c.at)>60000)return;
+  FCT.busy=true;keep(FCT_DID,c.id);FCT.say='';
+  try{
+    if(c.op==='start'){if(!CAMP.stream)await camStart()}
+    else if(c.op==='relink'){if(CAMP.stream)await camOffer();else await camStart()}
+    else if(c.op==='reload'){sessionStorage.setItem(FCT_GO,'1');setTimeout(()=>location.reload(),600)}
+    else if(c.op==='res'){if(CAM_RES[c.v]){CAMP.res=+c.v;keep('ptarena:fieldres',String(CAMP.res));await camResize()}}
+    else if(c.op==='lock'){if(CAMP.stream)await(c.v?camLock():camUnlock())}
+    else if(c.op==='auto')await camAuto();
+    else if(c.op==='adj'){const a=CAMP.stream&&CAMP.adj[c.k],v=+c.v;if(a&&Number.isFinite(v)){await camAdj(c.k,Math.min(a.max,Math.max(a.min,v)));render()}else FCT.say='กล้องนี้ปรับค่านี้ไม่ได้'}
+    if(CAMP.err)FCT.say='เปิดกล้องไม่ได้';
+  }catch(e){FCT.say='กล้องไม่ยอมปรับ'}
+  FCT.busy=false;fctTick(true);
+}
+setInterval(fctTick,2000);document.addEventListener('visibilitychange',()=>fctTick(true));
 async function camStart(){
   CAMP.err='';
   try{if(LOCK===LED)CAMP.dev=await ledCam();CAMP.stream=await camOpen()}catch(e){CAMP.stream=null;CAMP.err=e.name||'error';render();return}
@@ -1205,7 +1253,7 @@ function camStop(){
   // tells the laptop straight away, instead of leaving it on a frozen picture until the link times out
   if(CAMP.sid)rtcSend(camCh(),{bye:CAMP.sid,offer:null,sid:null});
   CAMP.locked=false;CAMP.asks=0;
-  try{CAMP.pc?.close()}catch(e){}CAMP.pc=null;CAMP.stream?.getTracks().forEach(t=>t.stop());CAMP.stream=null;CAMP.mic?.getTracks().forEach(t=>t.stop());CAMP.mic=null;CAMP.state='idle';CAMP.real='';
+  try{CAMP.pc?.close()}catch(e){}CAMP.pc=null;CAMP.stream?.getTracks().forEach(t=>t.stop());CAMP.stream=null;CAMP.out=null;CAMP.mic?.getTracks().forEach(t=>t.stop());CAMP.mic=null;CAMP.state='idle';CAMP.real='';
   try{CAMP.wake?.release()}catch(e){}CAMP.wake=null;render();
 }
 async function camOffer(){
@@ -1657,7 +1705,7 @@ const OA_BGM={'':'ไม่มีเพลง','pt_loop.wav':'สดใส ป�
 const OA_THEMES={sports:'ทีวีกีฬา',esports:'อีสปอร์ต',minimal:'มินิมอล',thaitv:'ทีวีไทย',arcade:'อาร์เคด',poster:'โปสเตอร์',blueprint:'บลูพรินต์',playful:'เด็กสนุก',cinema:'ภาพยนตร์',light:'สว่าง'};
 // the camera's corner in the cinema look: the company name in faint text, or the LIVE box it had before
 const OA_BUGS={text:'PT ROBOTICS จาง',live:'LIVE + ชื่อสนาม'};
-const OA_HELPER='http://127.0.0.1:8788',OA_FIELDLIVE='http://127.0.0.1:8789';
+const OA_HELPER='http://127.0.0.1:8788',OA_FIELDLIVE='http://127.0.0.1:8789',OA_WHEP='http://127.0.0.1:8889';
 // the walking camera (DJI Osmo Pocket 4P through the Mimo app) sends RTMP to MediaMTX on this computer
 // (rtmp://<this computer>:1935/live/osmo); OBS reads it back over RTSP, which carries the camera's H.265 picture well
 const OA_OSMO='PT Osmo',OA_OSMO_URL='rtsp://127.0.0.1:8554/live/osmo';
@@ -1842,28 +1890,31 @@ const oawBad=c=>!!c.url&&!watchYt(c.url);
 /* Field lives: the phone page leaves its request in the database, this page hands it to the sender on the live computer
    and puts the answer back; the picture itself goes phone → that computer → YouTube and never through this page.
    Only the desk opened on the live computer can reach the sender, so any other desk just sees the switches. */
-const OAF={s:null,un:null,at:0,busy:{},keys:null,asking:false};
+const OAF={miss:0,s:null,un:null,at:0,busy:{},keys:null,asking:false};
 const oafPost=(what,ch,q,body)=>fetch(OA_FIELDLIVE+'/'+what+'?ch='+ch+(q||''),{method:'POST',headers:{'Content-Type':'text/plain'},body:body||''});
 function oafListen(){
   // a field's phone can come in two ways: the link with a key, or the plain link with the staff code
-  const on=(ch,at)=>rtcWatch(at,async d=>{
+  const on=(ch,at,ctl)=>{fcWatch(ch,ctl);return rtcWatch(at,async d=>{
     if(!OAF.s?.receiver||!d?.offer||!d.sid||d.asid===d.sid||OAF.busy[at]===d.sid||Date.now()-(d.t||0)>120000)return;
     OAF.busy[at]=d.sid;
     try{const r=await oafPost('offer',ch,'&sid='+encodeURIComponent(d.sid),d.offer);if(r.ok)rtcSend(at,{answer:await r.text(),asid:d.sid})}catch(e){}
     OAF.busy[at]='';
-  });
-  if(!OAF.un)OAF.un=FIELDCAMS.map(ch=>on(ch,ch));
+  })};
+  if(!OAF.un)OAF.un=FIELDCAMS.map(ch=>on(ch,ch,ctlCh(ch,'')));
   if(!OAF.keys&&!OAF.asking){OAF.asking=true;
-    camLinks().then(k=>{OAF.keys=k;FIELDCAMS.forEach(ch=>on(ch,openCh(ch,k[ch])));oaDraw()}).catch(()=>{}).finally(()=>{OAF.asking=false})}
+    camLinks().then(k=>{OAF.keys=k;FIELDCAMS.forEach(ch=>on(ch,openCh(ch,k[ch]),ctlCh(ch,k[ch])));oaDraw()}).catch(()=>{}).finally(()=>{OAF.asking=false})}
 }
 async function oafLook(){
   // a computer without the sender is asked rarely
   if(Date.now()-OAF.at<(OAF.s?2500:12000))return;OAF.at=Date.now();
   const was=JSON.stringify(OAF.s);
-  try{OAF.s=await(await fetch(OA_FIELDLIVE+'/state',{cache:'no-store'})).json()}catch(e){OAF.s=null}
+  try{OAF.s=await(await fetch(OA_FIELDLIVE+'/state',{cache:'no-store'})).json();OAF.miss=0}
+  catch(e){if(++OAF.miss>2||!OAF.s)OAF.s=null}   // one missed answer must not blank the previews
   if(OAF.s){oafListen();
     // the switch lives in the channel list; the sender follows it, also after either one is restarted
-    (OAW.chs||[]).forEach(c=>{const f=OAF.s.cams[c.id];if(f&&f.on!==c.on)oafPost('on',c.id,'&v='+(c.on?1:0)).catch(()=>{})})}
+    (OAW.chs||[]).forEach(c=>{const f=OAF.s.cams[c.id];if(f&&f.on!==c.on)oafPost('on',c.id,'&v='+(c.on?1:0)).catch(()=>{});
+      const t=!!FC.turn[c.id];if(f&&f.turn!=null&&f.turn!==t)oafPost('turn',c.id,'&v='+(t?1:0)).catch(()=>{})})}
+  fcLook();
   if(was!==JSON.stringify(OAF.s))oaDraw();
 }
 async function oafKey(el){
@@ -1876,6 +1927,87 @@ const oafState=f=>f.out==='live'?['good','● กำลังส่ง YouTube']
 function oafRow(c){
   const f=OAF.s?.cams[c.id];if(!f)return'';const [k,t]=oafState(f);
   return`<div class="oafr"><span class="tagx ${k}" title="${esc(f.error)}">${t}</span><button class="btn sm" data-act="copylink" data-u="${esc(oaSite()+'#cam-'+c.id+(OAF.keys?'-'+OAF.keys[c.id]:''))}">ก๊อปลิงก์มือถือ</button><input type="password" data-oafkey="${c.id}" aria-label="คีย์สตรีม ${c.id}" placeholder="${f.key?'มีคีย์แล้ว ✓':'วางคีย์สตรีม'}" class="${f.key?'has':''}" autocomplete="off" spellcheck="false"></div>`;
+}
+/* Field cameras on the desk: each phone's picture as it arrives, before anything goes out, with what is wrong and the
+   buttons that put it right from here. The pictures come from the receiver on this computer, so only the desk opened on
+   the live computer has them. FC.r = each phone's last report, FC.wait = an order the phone has not confirmed yet. */
+const FC_TURN='ptarena:fieldturn',MON_KEY='ptarena:monitor';
+const FC={r:{},ctl:{},wait:{},open:{},bad:{},v:{},html:'',turn:(()=>{try{return JSON.parse(localStorage.getItem(FC_TURN))||{}}catch(e){return{}}})()};
+const fcMon=()=>{try{return JSON.parse(localStorage.getItem(MON_KEY)).show}catch(e){return'all'}};
+const fcFresh=ch=>{const r=FC.r[ch];return r&&nowS()-r.at<75000?r:null};
+function fcWatch(ch,ctl){
+  rtcWatch(ctl,d=>{
+    if(!d){rtcSend(ctl,{t:0});return}   // the phone may use this note but not make it
+    let r=null;try{r=JSON.parse(d.offer||'')}catch(e){}
+    if(!r||typeof r.at!=='number'||(FC.r[ch]&&FC.r[ch].at>r.at))return;
+    FC.r[ch]=r;FC.ctl[ch]=ctl;
+    const w=FC.wait[ch];if(w&&r.did===w.id&&(w.op!=='reload'||r.at-w.at>1500)){delete FC.wait[ch];if(r.say)toast(ch+': '+r.say)}
+    fcDraw();
+  });
+}
+const FC_BUSY={start:'กำลังเริ่มกล้อง…',relink:'กำลังต่อใหม่…',reload:'กำลังรีเฟรช…'};
+function fcOrder(ch,op,more){
+  if(!FC.ctl[ch])return;const at=Math.round(nowS()),c={id:at.toString(36)+Math.random().toString(36).slice(2,6),op,...more,at};
+  FC.wait[ch]={id:c.id,op,at,c,n:0};rtcSend(FC.ctl[ch],{answer:JSON.stringify(c),asid:c.id});fcDraw();
+}
+// an order can be missed while the phone is writing its own report, so it is said again; the phone does each one once
+function fcLook(){
+  Object.entries(FC.wait).forEach(([ch,w])=>{const age=nowS()-w.at;
+    if(age>(w.op==='reload'?30000:14000)){delete FC.wait[ch];toast(ch+': มือถือไม่ตอบ');return}
+    if(age>4000*(w.n+1)&&w.op!=='reload'){w.n++;rtcSend(FC.ctl[ch],{answer:JSON.stringify(w.c),asid:w.c.id+'-'+w.n})}});
+  fcDraw();oaAlerts();
+}
+// what is wrong with a field now and what to do, from the phone to YouTube; null = nothing
+function fcWrong(ch){
+  const f=OAF.s?.cams[ch],r=fcFresh(ch);if(!f)return null;
+  if(!OAF.s.receiver)return['bad','เครื่องเรา: ตัวรับภาพไม่ทำงาน','เปิด open_Studio.cmd'];
+  if(!f.in){
+    if(!r)return['bad','มือถือไม่ตอบ','เช็กที่สนาม: มือถือเปิดอยู่ หน้ากล้องเปิดค้าง ต่อ Wi‑Fi แล้ว'];
+    if(r.hid)return['bad','มือถือสลับแอปหรือจอพัก','ให้คนที่สนามเปิดหน้ากล้องกลับมา'];
+    if(r.err)return['bad','มือถือเปิดกล้องไม่ได้','ให้คนที่สนามกดอนุญาตกล้อง'];
+    if(r.st==='idle')return['bad','มือถือยังไม่ส่งภาพ','กด เริ่มกล้อง'];
+    return['bad','มือถือกำลังต่อเข้ามา','เกิน 15 วิ ให้กด ต่อใหม่'];
+  }
+  if(f.out==='retry')return['bad','YouTube ไม่รับภาพ','ตรวจคีย์สตรีม และดูว่าไลฟ์ใน YouTube Studio ยังไม่จบ'];
+  if(r?.bat!=null&&r.bat<20&&!r.chg)return['warn','แบตมือถือเหลือ '+(+r.bat)+'%','ให้คนที่สนามเสียบชาร์จ'];
+  if(r?.out&&r.out.mbps>0&&(r.out.mbps<1.2||Math.min(r.out.w,r.out.h)<480))return['warn','ภาพไม่ชัด เน็ตมือถือช้า','ย้ายมือถือเข้าใกล้ Wi‑Fi หรือลดเป็น 720p'];
+  return null;
+}
+const fcShown=()=>FIELDCAMS.filter(ch=>OAF.s?.cams[ch]&&(OAF.s.cams[ch].in||fcFresh(ch)||OAW.chs?.find(c=>c.id===ch)?.on));
+function fcCard(ch){
+  const f=OAF.s.cams[ch],r=fcFresh(ch),w=FC.wait[ch],bad=fcWrong(ch),[k,t]=oafState(f),o=r?.out,open=FC.open[ch]&&r,dis=w?'disabled':'',name=WATCH_CHS.find(c=>c.id===ch);
+  const b=(op,txt,cls='')=>`<button class="btn ${cls}" data-act="fc" data-f="${ch}" data-op="${op}" ${dis}>${txt}</button>`;
+  const facts=[o?`${+o.w}×${+o.h} · ${+o.fps} fps${o.mbps>0?` · ${(+o.mbps).toFixed(1)} Mbps`:''}`:'',r&&r.bat!=null?`แบต ${+r.bat}%${r.chg?' ชาร์จอยู่':''}`:''].filter(Boolean).join(' · ');
+  return`<div class="fcc" data-f="${ch}"><div class="fcv" data-fcv="${ch}"><span>${f.in?'กำลังเปิดภาพ':'ไม่มีภาพ'}</span></div>
+    <div class="fct"><b>${ch} ${esc(name.name)}</b><span class="fcs ${f.in?k:''}">${w?FC_BUSY[w.op]||'กำลังสั่ง…':f.out==='retry'?'ส่งไม่ออก':t}</span></div>
+    <p class="fcm ${bad?bad[0]:''}">${bad?`<b>${esc(bad[1])}</b> ${esc(bad[2])}`:esc(facts||(r?'พร้อม':''))}</p>
+    ${r?`<div class="fcb">${r.st==='idle'?b('start','เริ่มกล้อง','pri'):b('relink','ต่อใหม่')}<button class="btn" data-act="fc" data-f="${ch}" data-op="lock" aria-pressed="${!!r.lock}" ${dis}>${r.lock?'ปลดล็อก':'ล็อกแสงสี'}</button><button class="btn" data-act="fcopen" data-f="${ch}" aria-expanded="${!!open}">ปรับกล้อง</button></div>`
+      :f.in?'<p class="fcm">สั่งจากที่นี่ไม่ได้: ให้คนที่สนามรีเฟรชหน้ากล้อง 1 ครั้ง</p>':''}
+    ${open?`<div class="fca"><label><span>ความชัด</span><select data-fcres="${ch}" ${dis}>${Object.keys(CAM_RES).map(x=>`<option ${+x===r.res?'selected':''} value="${x}">${x}p</option>`).join('')}</select></label>
+      ${Object.entries(r.adj||{}).filter(([a,v])=>CAM_ADJ[a]&&Array.isArray(v)&&v.every(n=>typeof n==='number')).map(([a,v])=>`<label><span>${CAM_ADJ[a]} <i>${camAdjShow(v[3])}</i></span><input type="range" data-fcadj="${a}" data-f="${ch}" min="${v[0]}" max="${v[1]}" step="${v[2]}" value="${v[3]}"></label>`).join('')||'<p class="fcm">มือถือนี้ไม่ให้เว็บปรับซูมหรือแสง</p>'}
+      <div class="fcb">${Object.keys(r.adj||{}).some(a=>CAM_ADJ_MODE[a])?b('auto','แสงสีอัตโนมัติ'):''}${f.turn!=null?`<button class="btn" data-act="fcturn" data-f="${ch}" aria-pressed="${!!f.turn}">กลับหัวภาพ</button>`:''}${b('reload','รีเฟรชมือถือ')}</div></div>`:''}</div>`;
+}
+function fcInner(){
+  const on=fcShown(),m=fcMon(),p=(v,t)=>`<button class="btn sm" data-act="fcmon" data-v="${v}" aria-pressed="${m===v}">${t}</button>`;
+  return`<div class="oah"><i></i>FIELD CAMS · กล้องสนาม <span class="mono">${on.filter(c=>OAF.s.cams[c].in).length}</span></div>
+    ${on.length?`<div class="fcg">${on.map(fcCard).join('')}</div>`:'<p class="small muted" style="margin:0">เปิดลิงก์มือถือของสนาม แล้วภาพจะขึ้นที่นี่</p>'}
+    <div class="fcp"><b>จอโปรเจคเตอร์</b>${on.map(c=>p(c,c)).join('')}${p('all','ทุกสนาม')}${p('off','จอมืด')}<button class="btn sm pri" data-act="fcwin">เปิดหน้าจอ</button></div>`;
+}
+const fcPanel=()=>OAF.s?`<div class="panel" id="fcpanel">${FC.html=fcInner()}</div>`:'';
+// redraws only this panel, and never under a finger on a slider
+function fcDraw(){const el=$('#fcpanel');if(!el||el.contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName))return;const h=fcInner();if(h===FC.html)return;FC.html=h;el.innerHTML=h;fcVideos()}
+// the pictures outlive each redraw: the same video goes back into its place within the same turn, so it never blinks
+function fcVideos(){
+  FIELDCAMS.forEach(ch=>{const slot=$(`[data-fcv="${ch}"]`),want=slot&&OAF.s?.cams[ch]?.in;let v=FC.v[ch];
+    if(!want){if(v){v.stop();v.el.remove();delete FC.v[ch]}return}
+    if(!v){const el=document.createElement('video');el.muted=true;el.playsInline=true;el.autoplay=true;v=FC.v[ch]={el,stop:ptWhep(OA_WHEP+'/cam-'+ch+'/whep',el,s=>el.classList.toggle('on',s==='on'))}}
+    v.el.classList.toggle('turn',!!OAF.s.cams[ch].turn);if(v.el.parentNode!==slot){slot.append(v.el);v.el.play().catch(()=>{})}});
+}
+function fcAlerts(add){
+  (OAW.chs||[]).forEach(c=>{if(!c.on||!OAF.s?.cams[c.id])return;const w=fcWrong(c.id);
+    if(!w){delete FC.bad[c.id];return}
+    // a phone that links again takes a few seconds: that is not worth a warning
+    FC.bad[c.id]=FC.bad[c.id]||Date.now();if(Date.now()-FC.bad[c.id]>7000)add('field'+c.id,w[0],c.id+' · '+w[1],w[2])});
 }
 function oaWatchPanel(){
   oawWatch();const link=new URL('watch.html'+(CLOUD?'':'?local'),location.href).href,n=(OAW.chs||[]).filter(c=>c.on).length;
@@ -2213,6 +2345,7 @@ function oaAlerts(){
     if(x?.g&&OA.fps&&x.g.activeFps<OA.fps*0.9)add('fps','warn',`OBS วาดภาพไม่ทัน ${Math.round(x.g.activeFps)}/${Math.round(OA.fps)} FPS`,'ลดความหนักใน OBS หรือเปลี่ยน FPS เป็น 30 (Settings → Video)');
     if(dr&&dr.lastError&&(!dr.lastListAt||now-Date.parse(String(dr.lastListAt).replace(' ','T'))>60000))add('drive','warn','ดึงไฟล์จาก Google Drive ไม่ได้','เช็กเน็ต ถ้ายังไม่หาย ดูข้อความในหน้าต่างดำ "PT Arena · ห้องส่ง"');
     if(OA.wantRun&&OA.newAt&&now-OA.newAt>20*60000&&!oaQueue().some(oaReady))add('quiet','warn','ไม่มีคลิปใหม่จาก RoboArena มา 20 นาทีแล้ว','ถามทีม RoboArena ว่าอัปคลิปปกติไหม ระหว่างรอ: พักเบรกโชว์ตารางสาย/อันดับ');
+    fcAlerts(add);
     if(H.mediamtx===false)add('osmo','warn','ตัวรับภาพกล้อง Osmo (MediaMTX) ไม่ได้เปิด','ดับเบิลคลิก open_Studio.cmd ใหม่ จะเปิดให้เอง');
     if(H.diskFree!=null&&H.diskFree<10e9)add('disk','warn',`ที่ว่างในเครื่องเหลือ ${(H.diskFree/1e9).toFixed(1)} GB`,'ลบคลิปเก่าใน C:\\work\\stream-tools\\cache หรือไฟล์อัดเก่าใน Videos');
   }catch(e){console.warn('alerts',e)}
@@ -2719,6 +2852,7 @@ function vOnair(){
               <div class="oaphs">${ROAMS.map((c,i)=>`<span class="oaphc"><button class="btn oaph ${live.includes(c)?'oaphon':''}" data-act="oaphone" data-v="${c}" aria-pressed="${sel===c}" title="${live.includes(c)?'ต่ออยู่ · กดเพื่อขึ้นจอ':'ยังไม่ได้ต่อ'}">📱 ${i+1}</button><button class="btn sm" data-act="copylink" data-u="${esc(oaSite()+'#cam-'+c)}">ก๊อปลิงก์</button></span>`).join('')}</div>
               <small class="muted">มือถือเครื่องละลิงก์ · ขอบเขียว = ต่ออยู่ · กดเลขเพื่อเลือกเครื่องขึ้นจอ · ลิงก์เครื่อง 1: <b class="mono">${esc(oaSite()+'#cam-'+ROAM)}</b></small></div></div>`})()}
         </div>
+        ${fcPanel()}
         ${oaWatchPanel()}
         ${oaFieldPanel(H,on)}
         ${setup}
@@ -2940,9 +3074,7 @@ document.addEventListener('click',e=>{
     case'camfull':camFull(!CAMP.full);return;
     case'camlock':camLock();return;
     case'camgo':if(CAMP.stream)camStop();else{if(CAMP.shape==='land')camLand(true);camStart()}return;
-    case'camauto':{const tr=CAMP.stream?.getVideoTracks()[0],cap=tr?.getCapabilities?.()||{},free={};
-      Object.values(CAM_ADJ_MODE).forEach(m=>{if((cap[m]||[]).includes('continuous'))free[m]='continuous'});
-      if(tr&&Object.keys(free).length)tr.applyConstraints({advanced:[free]}).catch(()=>{}).then(()=>{camRead();render()});return}
+    case'camauto':camAuto();return;
     case'camflip':CAMP.facing=CAMP.facing==='environment'?'user':'environment';CAMP.dev='';if(CAMP.stream)camSwap();else render();return;
     case'drivekey':S.drive={url:S.drive?.url||'',key:[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('')};toast('สร้างกุญแจแล้ว กดคัดลอกไปวางในสคริปต์ แล้ว Deploy ใหม่');break;
     case'drivecopy':navigator.clipboard?.writeText(S.drive.key).then(()=>toast('คัดลอกกุญแจแล้ว')).catch(()=>toast('คัดลอกไม่ได้ในหน้าต่างนี้'));return;
@@ -3022,6 +3154,13 @@ document.addEventListener('click',e=>{
       if(CLOUD){if(!window.PT_BACKEND){toast('ยังโหลดไม่เสร็จ รอสักครู่แล้วกดใหม่');return}b.disabled=true;
         window.PT_BACKEND.enter(v).then(ok=>{if(!ok)toast('รหัสไม่ถูกต้อง');render()}).catch(()=>{toast('เข้าไม่ได้ เช็กเน็ตแล้วกดใหม่');render()});return}
       if(v!==S.staffPin){toast('รหัสไม่ถูกต้อง');return}keepStaff();break}
+    case'fc':{const ch=b.dataset.f,op=b.dataset.op,r=fcFresh(ch);if(!r)return;
+      if(op==='reload'&&!confirm(ch+': รีเฟรชหน้ากล้องที่มือถือ?\nภาพจะหายราว 10 วิ'+(r.dev==='iPhone'?' และ iPhone อาจให้คนที่สนามกดอนุญาตกล้องอีกครั้ง':'')))return;
+      fcOrder(ch,op,op==='lock'?{v:!r.lock}:{});return}
+    case'fcopen':FC.open[b.dataset.f]=!FC.open[b.dataset.f];fcDraw();return;
+    case'fcturn':{const ch=b.dataset.f;FC.turn[ch]=!OAF.s?.cams[ch]?.turn;localStorage.setItem(FC_TURN,JSON.stringify(FC.turn));OAF.at=0;oafLook();return}
+    case'fcmon':localStorage.setItem(MON_KEY,JSON.stringify({show:b.dataset.v}));fcDraw();return;
+    case'fcwin':window.open('monitor.html','ptmonitor','popup,width=1280,height=720');return;
     case'oawon':{const c=OAW.chs.find(x=>x.id===b.dataset.v);if(!watchYt(c.url))return;c.on=!c.on;OAF.at=0;oawSave();render();oafLook();return}
     case'copylink':navigator.clipboard?.writeText(b.dataset.u).then(()=>toast('คัดลอกลิงก์แล้ว')).catch(()=>toast('คัดลอกไม่ได้ในหน้าต่างนี้'));return;
     case'full':{const st=$('#stage');if(st.requestFullscreen)st.requestFullscreen().catch(()=>toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้'));else toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้');return}
@@ -3041,6 +3180,8 @@ document.addEventListener('click',e=>{
   save();render();
 });
 document.addEventListener('change',e=>{
+  if(e.target.dataset?.fcres){const el=e.target;el.blur();fcOrder(el.dataset.fcres,'res',{v:+el.value});return}
+  if(e.target.dataset?.fcadj){const el=e.target;el.blur();fcOrder(el.dataset.f,'adj',{k:el.dataset.fcadj,v:+el.value});return}
   const el=e.target;
   if(el.dataset?.oaw){oawDone(el);return}
   if(el.dataset?.oafkey){oafKey(el);return}
@@ -3089,7 +3230,7 @@ document.addEventListener('change',e=>{
   if(bd==='staff'){S.staffPin=el.value.trim()||'2026';keepStaff()}
   S.ui.form=null;toast('บันทึกการตั้งค่าแล้ว');save();render();
 });
-document.addEventListener('input',e=>{if(e.target.dataset?.oaw){oawType(e.target);return}if(e.target.dataset?.lens&&LENS){LENS.val[e.target.dataset.lens]=+e.target.value;lensApply()}if(e.target.dataset?.camadj&&CAMP.stream){const k=e.target.dataset.camadj,v=+e.target.value,m=CAM_ADJ_MODE[k];if(CAMP.adj[k])CAMP.adj[k].val=v;const zl=$(`[data-camadjv="${k}"]`);if(zl)zl.textContent=camAdjShow(v);CAMP.stream.getVideoTracks()[0].applyConstraints({advanced:[m?{[m]:'manual',[k]:v}:{[k]:v}]}).catch(()=>{})}if(e.target.id==='tfind'){S.ui.teamFind=e.target.value;$('#tlist').innerHTML=teamList()}if(e.target.id==='ckq'){S.ui.ckQuery=e.target.value;renderCkList()}if(e.target.id==='czoom'){CROP.z=+e.target.value;saveCrop()}});
+document.addEventListener('input',e=>{if(e.target.dataset?.oaw){oawType(e.target);return}if(e.target.dataset?.lens&&LENS){LENS.val[e.target.dataset.lens]=+e.target.value;lensApply()}if(e.target.dataset?.camadj&&CAMP.stream){const k=e.target.dataset.camadj,v=+e.target.value,zl=$(`[data-camadjv="${k}"]`);if(zl)zl.textContent=camAdjShow(v);camAdj(k,v).catch(()=>{})}if(e.target.id==='tfind'){S.ui.teamFind=e.target.value;$('#tlist').innerHTML=teamList()}if(e.target.id==='ckq'){S.ui.ckQuery=e.target.value;renderCkList()}if(e.target.id==='czoom'){CROP.z=+e.target.value;saveCrop()}});
 document.addEventListener('keydown',e=>{
   if(ROLE==='timer'&&S.ui.view==='timer'&&READY&&!needGate()&&clsOfField(LOCK)&&CLICKER.includes(e.key)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){e.preventDefault();if(!e.repeat)tPress(e.key===' '?'Space bar':e.key);return}
   if(ROLE==='staff'&&S.ui.view==='onair'&&!needGate()&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.repeat&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){

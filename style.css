@@ -963,3 +963,29 @@ html:has(body.rxled),body.rxled{background:#000!important;cursor:none}
 .oafb i{display:inline-block;margin-right:8px;width:9px;height:9px;border-radius:50%;background:var(--muted);opacity:.5;flex:none}
 .oafb i.on{background:var(--ok);opacity:1}
 .oafwhy{margin:10px 0 0;padding-left:20px;line-height:1.6}
+
+/* FIELD CAMS: the phones' pictures as they arrive, each with its state and its buttons */
+.fcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
+.fcc{min-width:0}
+.fcv{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:8px;background:#050a14;display:grid;place-items:center;color:var(--ra-muted);font-size:13px}
+.fcv video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
+.fcv video.on{opacity:1}
+.fcv video.turn{rotate:180deg}
+.fct{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px}
+.fct b{font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcs{flex:none;font-size:13px;color:var(--ra-muted)}
+.fcs.good{color:#89e2c0}.fcs.bad{color:#ff9a9d}
+.fcm{margin:4px 0 0;min-height:20px;font-size:13px;line-height:1.5;color:var(--ra-muted)}
+.fcm.bad{color:#ffb4b4}.fcm.warn{color:#ffd58a}
+.fcb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.fcb .btn{flex:1 1 auto;min-height:44px;padding:0 10px;white-space:nowrap;justify-content:center}
+.fca{display:grid;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--ra-line)}
+.fca label{display:grid;gap:4px;font-size:13px}
+.fca i{font-style:normal;color:#91c3ff}
+.fca select{min-height:44px;padding:0 10px}
+.fca input[type=range]{width:100%;min-height:28px}
+.fcp{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--ra-line)}
+.fcp b{font-size:14px;margin-right:4px}
+.fcp .btn{min-height:44px;white-space:nowrap}
+.fcp .pri{margin-left:auto}
+.oa .fcp [aria-pressed=true],.oa .fcb [aria-pressed=true]{background:#1c3557;border-color:#6099ff;color:#fff}

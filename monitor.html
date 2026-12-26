@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>จอสนาม · PT Arena</title>
+<style>
+/* The hall projector: the field phones' pictures and nothing else. The desk picks what it shows (localStorage, same
+   browser); monitor.html#T1 or #all fixes it, for OBS. Runs on the live computer, where the pictures arrive. */
+@font-face{font-family:Prompt;src:url(font/Prompt-SemiBold.ttf);font-weight:600}
+:root{--bg:#03060d;--ink:#f1f7ff;--dim:#a9bde3;--plate:rgba(3,6,13,.78)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:clip;background:var(--bg);color:var(--ink);font:600 16px/1.4 Prompt,"Leelawadee UI",sans-serif}
+body.full{cursor:none}
+#wall{height:100vh;display:flex;flex-wrap:wrap;justify-content:center;align-content:center}
+.c{position:relative;width:100vw;height:100vh;margin:0;overflow:hidden}
+.n2 .c{width:50vw;height:28.125vw}
+.n3 .c,.n4 .c{width:50vw;height:50vh}
+.n5 .c{width:33.33vw;height:50vh}
+video{display:block;width:100%;height:100%;object-fit:contain}
+video.turn{rotate:180deg}
+figcaption{position:absolute;left:0;bottom:0;padding:.5vh 1.2vw;background:var(--plate);font-size:clamp(14px,1.5vw,30px)}
+.n1 figcaption{display:none}
+.c p{position:absolute;inset:0;display:grid;place-content:center;margin:0;color:var(--dim);font-size:clamp(16px,2vw,40px)}
+.c.on p,p[hidden]{display:none}
+#hint{position:fixed;right:16px;top:12px;margin:0;color:var(--dim);font-size:14px}
+.full #hint{display:none}
+</style>
+</head>
+<body>
+<div id="wall"></div>
+<p id="hint">กด F เต็มจอ</p>
+<script src="whep.js"></script>
+<script>
+const SENDER='http://127.0.0.1:8789',WHEP='http://127.0.0.1:8889',KEY='ptarena:monitor';
+const NAMES={T1:'KidsBiT',T2:'กู้ภัย A',T3:'ดิลิฟเวอร์ลี่',T4:'กู้ภัย B',T7:'ดิลิฟเวอร์ลี่ ม.ปลาย'},wall=document.getElementById('wall'),cells={};
+let cams={};
+const pick=()=>{const h=location.hash.slice(1);if(h==='all'||NAMES[h])return h;try{return JSON.parse(localStorage.getItem(KEY)).show}catch(e){return'all'}};
+function draw(){
+  const p=pick(),want=p==='off'?[]:NAMES[p]?[p]:Object.keys(NAMES).filter(c=>cams[c]?.in);
+  Object.keys(cells).filter(c=>!want.includes(c)).forEach(c=>{cells[c].stop();cells[c].el.remove();delete cells[c]});
+  want.forEach(c=>{
+    if(!cells[c]){
+      const el=document.createElement('figure');el.className='c';
+      el.innerHTML='<video muted playsinline autoplay></video><p>รอภาพ '+c+'</p><figcaption>'+c+' · '+NAMES[c]+'</figcaption>';
+      const v=el.querySelector('video');v.muted=true;
+      // appending in the fields' own order keeps every picture in its place when another one comes or goes
+      const after=Object.keys(NAMES).slice(Object.keys(NAMES).indexOf(c)+1).map(x=>cells[x]?.el).find(Boolean);wall.insertBefore(el,after||null);
+      cells[c]={el,stop:ptWhep(WHEP+'/cam-'+c+'/whep',v,s=>el.classList.toggle('on',s==='on'))};
+    }
+    cells[c].el.querySelector('video').classList.toggle('turn',!!cams[c]?.turn);
+  });
+  wall.className='n'+want.length;
+}
+async function look(){try{cams=(await(await fetch(SENDER+'/state',{cache:'no-store'})).json()).cams}catch(e){}draw()}
+addEventListener('storage',e=>{if(e.key===KEY)draw()});addEventListener('hashchange',draw);
+const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
+addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)full()});addEventListener('dblclick',full);
+document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('full',!!document.fullscreenElement));
+navigator.wakeLock?.request('screen').catch(()=>{});
+look();setInterval(look,2000);
+</script>
+</body>
+</html>
