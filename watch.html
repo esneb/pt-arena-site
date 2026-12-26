@@ -152,6 +152,9 @@ const clean=t=>{const d=document.createElement('div');d.textContent=t;return d.i
 // all: every channel the desk knows · open: the ones viewers may watch · cur: the one picked · shown: what the player holds
 let all=[],open=[],cur=null,shown='';
 
+// A page may start playing by itself only without sound. A tapped channel plays with sound, except on an iPhone.
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
+const auto=tapped=>'&autoplay=1'+(!tapped||IOS?'&mute=1':'');
 function picture(c,tapped){
   if(c.clip){
     const v=document.createElement('video');
@@ -160,7 +163,7 @@ function picture(c,tapped){
     return[v,p];
   }
   const f=document.createElement('iframe');
-  f.src='https://www.youtube-nocookie.com/embed/'+ytId(c.url)+'?playsinline=1&rel=0'+(tapped?'&autoplay=1':'');
+  f.src='https://www.youtube-nocookie.com/embed/'+ytId(c.url)+'?playsinline=1&rel=0'+auto(tapped);
   f.title='ภาพสด '+title(c);f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;
   f.referrerPolicy='strict-origin-when-cross-origin';
   return[f];
