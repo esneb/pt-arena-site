@@ -1027,8 +1027,8 @@ function vLedCam(){
 }
 function vCam(){
   if(LOCK===LED)return vLedCam();
-  // the size must not change on the way: the picture goes on to YouTube untouched
-  if(isFieldCam(LOCK)&&!CAMP.field){CAMP.field=true;Object.assign(CAMP,{res:1080,fps:30,shape:'land',mode:'sharp'})}
+  // the size must not change on the way: the picture goes on to YouTube untouched. 1080p unless this phone chose another
+  if(isFieldCam(LOCK)&&!CAMP.field){CAMP.field=true;Object.assign(CAMP,{res:+keep('ptarena:fieldres')||1080,fps:30,shape:'land',mode:'sharp'})}
   const st={idle:['','ยังไม่ได้ส่งภาพ'],wait:['warn',camWait()],on:['ok',camOnTxt()],lost:['bad','หลุด กำลังต่อใหม่…']}[CAMP.state];
   return`<div class="campg">
     <div class="row between"><b>${isRoam(LOCK)?'กล้องเดิน '+roamNo(LOCK)+' · ห้องส่ง':isFieldCam(LOCK)?'ไลฟ์ '+LOCK+' · '+esc(WATCH_CHS.find(c=>c.id===LOCK).name):'กล้อง · สนาม '+esc(LOCK)}</b><span class="pill ${st[0]}" id="camst">${st[1]}</span></div>
@@ -1199,6 +1199,8 @@ async function camSwap(){
   try{if(snd){await snd.replaceTrack(CAMP.stream.getVideoTracks()[0]);await camBitrate(snd)}else camOffer()}catch(e){camOffer()}
   render();
 }
+// a new picture size. A field camera starts a fresh link for it, so the live to YouTube also starts again with the right size
+const camResize=()=>{if(!CAMP.stream)return render();if(isFieldCam(LOCK)){camStop();return camStart()}return camSwap()};
 function camStop(){
   // tells the laptop straight away, instead of leaving it on a frozen picture until the link times out
   if(CAMP.sid)rtcSend(camCh(),{bye:CAMP.sid,offer:null,sid:null});
@@ -3065,9 +3067,9 @@ document.addEventListener('change',e=>{
   if(el.id==='gsel'){GFX=GFX_LIST[el.value]?el.value:'strip';keep('ptarena:gfx',GFX);return}
   if(el.id==='camsel'){CAMID=el.value;keep('ptarena:cam',CAMID);camOn();return}
   if(el.id==='qsel'){QUAL=el.value;keep('ptarena:camq',QUAL);camOn();return}
-  if(el.id==='camshape'){CAMP.shape=CAM_SHAPE[el.value]?el.value:'land';keep('ptarena:camshape',CAMP.shape);CAMWASP=camPortrait();if(CAMP.stream)camSwap();else render();return}
+  if(el.id==='camshape'){CAMP.shape=CAM_SHAPE[el.value]?el.value:'land';keep('ptarena:camshape',CAMP.shape);CAMWASP=camPortrait();camResize();return}
   if(el.id==='cammode'){CAMP.mode=el.value==='sharp'?'sharp':'smooth';keep('ptarena:cammode',CAMP.mode);const snd=CAMP.pc?.getSenders().find(x=>x.track?.kind==='video');if(snd)camBitrate(snd);return}
-  if(el.id==='camres'){CAMP.res=CAM_RES[el.value]?+el.value:1080;keep('ptarena:camres',String(CAMP.res));if(CAMP.stream)camSwap();return}
+  if(el.id==='camres'){CAMP.res=CAM_RES[el.value]?+el.value:1080;keep(isFieldCam(LOCK)?'ptarena:fieldres':'ptarena:camres',String(CAMP.res));camResize();return}
   if(el.id==='camfps'){CAMP.fps=+el.value||30;if(CAMP.stream)camSwap();return}
   if(el.dataset?.lensfocus!==undefined&&LENS){LENS.focusAuto=el.value==='auto';lensApply().then(render);return}
   if(el.id==='camlens'){CAMP.dev=el.value;if(CAMP.stream)camSwap();return}
