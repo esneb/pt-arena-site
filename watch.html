@@ -70,9 +70,8 @@ svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .ch[aria-pressed=true] .code,.ch[aria-pressed=true] .st{color:var(--gold)}
 .more{display:flex;margin-top:var(--s4)}
 .more .btn{width:100%}
-.keys{display:none}
 /* one channel or none: nothing to choose, so no list */
-.solo .guide h2,.solo .list,.solo .keys{display:none!important}
+.solo .guide h2,.solo .list{display:none!important}
 .solo .more{margin-top:0}
 body{padding-bottom:var(--s4)}
 #say{position:fixed;left:50%;bottom:calc(var(--s5) + env(safe-area-inset-bottom));translate:-50% 0;z-index:5;padding:var(--s3) var(--s4);border-radius:var(--r);background:var(--ink);color:var(--bg);font-weight:500;white-space:nowrap}
@@ -113,7 +112,6 @@ body{padding-bottom:var(--s4)}
   .now h2{font-size:22px}
   .now p{font-size:16px}
   .guide{padding:0}
-  .keys{display:block;margin-top:var(--s3);font-size:14px;color:var(--ink-2)}
   .solo{grid-template-columns:minmax(0,1fr);max-width:min(1760px,calc((100dvh - 260px)*16/9 + 48px))}
   .solo .more .btn{width:auto}
 }
@@ -135,7 +133,6 @@ body{padding-bottom:var(--s4)}
   <nav class="guide" aria-labelledby="pick">
     <h2 id="pick">เลือกช่อง</h2>
     <ul class="list" id="list"></ul>
-    <p class="keys" id="keys"></p>
     <div class="more"><a class="btn" href="https://pt-robotics.com/competition/2026/live" target="_blank" rel="noopener">ผลคะแนนและ VAR<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h11v11M19 5 5 19"/></svg></a></div>
   </nav>
 </div>
@@ -190,7 +187,6 @@ function draw(tapped){
   $('list').innerHTML=open.map(c=>`<li><button class="ch" data-id="${clean(c.id)}" aria-pressed="${c.id===cur?.id}">
     <span class="code">${c.id==='main'?'<img src="logo-mark.png" alt="">':clean(c.id)}</span><span><b>${clean(c.name)}</b><small>${clean(c.sub)}</small></span><span class="st">${c.id===cur?.id?'กำลังดู':''}</span></button></li>`).join('');
   if(had)[...document.querySelectorAll('.ch')].find(b=>b.dataset.id===had)?.focus();
-  $('keys').textContent=`กดเลข 1–${open.length} บนแป้นพิมพ์เพื่อเปลี่ยนช่อง`;
 }
 function pick(c,tapped){cur=c;if(tapped)history.replaceState(null,'','#'+c.id);draw(tapped)}
 function take(d){
