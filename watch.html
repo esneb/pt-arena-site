@@ -143,7 +143,7 @@ body{padding-bottom:var(--s4)}
 <div class="page solo" id="page">
   <header class="top">
     <img src="logo-mark.png" alt="PT Robotics" width="44" height="44">
-    <div><h1>LIVE CHANNEL</h1><p>ภาคตะวันออกเฉียงเหนือ · ร้อยเอ็ด</p></div>
+    <div><h1>LIVE CHANNEL</h1><p id="venue">ภาคตะวันออกเฉียงเหนือ · ร้อยเอ็ด</p></div>
   </header>
   <main class="player">
     <div class="screen" id="screen"></div>
@@ -165,7 +165,7 @@ body{padding-bottom:var(--s4)}
 </div>
 <div id="say" role="status"></div>
 <script src="firebase-config.js"></script>
-<script src="replays.js?v=a6ca8bcc"></script>
+<script src="replays.js?v=c26a6c75"></script>
 <script>
 const Q=new URLSearchParams(location.search),HERE=['localhost','127.0.0.1'].includes(location.hostname);
 const $=id=>document.getElementById(id);
@@ -211,6 +211,7 @@ function draw(tapped){
     shown=now;
     $('screen').replaceChildren(...live?picture(live,tapped):cur?card(was?'ช่องนี้จบแล้ว':'ช่องนี้ยังไม่เริ่ม',past.length?'เลือกดูย้อนหลังได้ด้านล่าง':'กลับมาดูใหม่ตอนเริ่มแข่ง'):card('ตอนนี้ยังไม่มีไลฟ์',past.length?'เลือกดูย้อนหลังได้ด้านล่าง':'เปิดหน้านี้ไว้ได้ ภาพจะขึ้นเอง'));
   }
+  const ev=cur?.ev||EV[0];if(ev)$('venue').textContent=ev.region+' · '+ev.name;
   $('name').textContent=cur?title(cur):'';$('sub').textContent=cur?cur.sub:'';$('share').hidden=!live;
   $('page').classList.toggle('solo',open.length<(live&&!live.past?2:1));
   const had=document.activeElement?.dataset?.id;
