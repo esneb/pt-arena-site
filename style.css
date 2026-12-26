@@ -901,6 +901,12 @@ body.rxonly:before{display:none}
 body.rxonly .app,body.rxonly #toast,body.rxonly #net{display:none!important}
 .rxv{position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#000}
 .rxv[hidden]{display:none}
+/* #rx-LED on the hall's LED wall: black, never see-through, no mouse arrow */
+html:has(body.rxled),body.rxled{background:#000!important;cursor:none}
+#ledwait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;color:#c9d4ea;font-family:var(--f-body)}
+#ledwait b{font-size:clamp(20px,3vw,40px);font-weight:600}
+#ledwait span{font-size:clamp(14px,1.4vw,20px)}
+#ledwait[hidden],body:not(.rxled) #ledwait{display:none}
 .oaphs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:6px}
 .oaphc{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .oa .oaph{min-height:44px;font-size:16px;white-space:nowrap}

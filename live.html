@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>จอ LED · PT Arena</title>
+<style>html{background:#000}</style>
+<!-- short addresses for the hall's LED wall: /live shows the picture, /live?send sends it from the computer with OBS -->
+<script>
+const q=new URLSearchParams(location.search);
+location.replace('./'+(q.has('local')?'?local':'')+(q.has('send')?'#cam-LED':'#rx-LED'));
+</script>
+</head>
+<body></body>
+</html>
