@@ -1028,7 +1028,7 @@ function vLedCam(){
 function vCam(){
   if(LOCK===LED)return vLedCam();
   // the size must not change on the way: the picture goes on to YouTube untouched
-  if(isFieldCam(LOCK)&&!CAMP.field){CAMP.field=true;Object.assign(CAMP,{res:720,fps:30,shape:'land',mode:'sharp'})}
+  if(isFieldCam(LOCK)&&!CAMP.field){CAMP.field=true;Object.assign(CAMP,{res:1080,fps:30,shape:'land',mode:'sharp'})}
   const st={idle:['','ยังไม่ได้ส่งภาพ'],wait:['warn',camWait()],on:['ok',camOnTxt()],lost:['bad','หลุด กำลังต่อใหม่…']}[CAMP.state];
   return`<div class="campg">
     <div class="row between"><b>${isRoam(LOCK)?'กล้องเดิน '+roamNo(LOCK)+' · ห้องส่ง':isFieldCam(LOCK)?'ไลฟ์ '+LOCK+' · '+esc(WATCH_CHS.find(c=>c.id===LOCK).name):'กล้อง · สนาม '+esc(LOCK)}</b><span class="pill ${st[0]}" id="camst">${st[1]}</span></div>
