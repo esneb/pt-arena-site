@@ -68,8 +68,8 @@ svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .ch.off .code{color:var(--ink-2)}
 .ch[aria-pressed=true]{background:var(--raise-2);border-color:var(--gold)}
 .ch[aria-pressed=true] .code,.ch[aria-pressed=true] .st{color:var(--gold)}
-.more{display:flex;margin-top:var(--s4)}
-.more .btn{width:100%}
+.more{display:flex;gap:var(--s2);margin-top:var(--s4)}
+.more .btn{flex:1 1 0;min-width:0;padding:0 var(--s2)}
 /* one channel or none: nothing to choose, so no list */
 .solo .guide h2,.solo .list{display:none!important}
 .solo .more{margin-top:0}
@@ -135,7 +135,7 @@ body{padding-bottom:var(--s4)}
   .guide{padding:0}
   .past{grid-column:1/-1;margin-top:var(--s4);padding:var(--s5) 0 var(--s4)}
   .solo{grid-template-columns:minmax(0,1fr);max-width:min(1760px,calc((100dvh - 260px)*16/9 + 48px))}
-  .solo .more .btn{width:auto}
+  .solo .more .btn{flex:none;padding:0 var(--s4)}
 }
 </style>
 </head>
@@ -155,7 +155,7 @@ body{padding-bottom:var(--s4)}
   <nav class="guide" aria-labelledby="pick">
     <h2 id="pick">เลือกช่อง</h2>
     <ul class="list" id="list"></ul>
-    <div class="more"><a class="btn" href="https://pt-robotics.com/competition/2026/live" target="_blank" rel="noopener">ผลคะแนนและ VAR<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h11v11M19 5 5 19"/></svg></a></div>
+    <div class="more"><a class="btn" href="https://pt-robotics.com/competition/2026/live/#standings" target="_blank" rel="noopener">ผลคะแนน<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h11v11M19 5 5 19"/></svg></a><a class="btn" href="https://pt-robotics.com/competition/2026/live/#archive" target="_blank" rel="noopener">วิดีโอ VAR<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h11v11M19 5 5 19"/></svg></a></div>
   </nav>
   <section class="past" id="past" aria-labelledby="again" hidden>
     <h2 id="again">ดูย้อนหลัง</h2>
@@ -165,7 +165,7 @@ body{padding-bottom:var(--s4)}
 </div>
 <div id="say" role="status"></div>
 <script src="firebase-config.js"></script>
-<script src="replays.js?v=3a859702"></script>
+<script src="replays.js?v=f383c420"></script>
 <script>
 const Q=new URLSearchParams(location.search),HERE=['localhost','127.0.0.1'].includes(location.hostname);
 const $=id=>document.getElementById(id);
