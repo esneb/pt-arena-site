@@ -7,7 +7,6 @@
      film bars and a graded last-frame backdrop on results. It follows themes/CONTRACT.md:
      window.show(m) draws one card per message, 1920x1080, see-through where nothing is drawn. -->
 <style>
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 */
 @font-face{font-family:Prompt;src:url(../font/Prompt-Regular.ttf);font-weight:400}
 @font-face{font-family:Prompt;src:url(../font/Prompt-Medium.ttf);font-weight:500}
 @font-face{font-family:Prompt;src:url(../font/Prompt-SemiBold.ttf);font-weight:600}
@@ -190,6 +189,9 @@ body{position:relative;font-family:var(--th);color:var(--paper)}
 #close .foot .label{display:block;overflow:hidden;text-overflow:ellipsis}
 
 /* ===== CAM ===== */
+/* the company logo alone, faint white, clear of the picture; the thin shadow keeps it readable on a white wall */
+#cam .mark{position:absolute;right:64px;bottom:54px}
+#cam .mark img{display:block;width:150px;opacity:.6;filter:drop-shadow(0 0 5px rgba(0,0,0,.6))}
 #cam .bug{position:absolute;left:64px;top:56px;display:flex;align-items:center;gap:22px;padding:18px 34px 18px 24px;background:rgba(8,11,18,.94);border:1px solid var(--rule)}
 #cam .bug img{height:80px;display:block;filter:drop-shadow(0 1px 8px rgba(0,0,0,.5))}
 #cam .bug .vr{width:1px;height:56px;background:var(--rule)}
@@ -310,7 +312,8 @@ body{text-wrap:balance}
 
 <!-- CAM -->
 <section class="card" id="cam">
-  <div class="bug f" style="--d:.3">
+  <div class="mark f" id="c-mark" style="--d:.3"><img src="../logo.png" alt=""></div>
+  <div class="bug f" id="c-bug" hidden style="--d:.3">
     <img src="../logo-mark.png" alt="">
     <span class="vr"></span>
     <div><div class="live"><i></i>LIVE</div><div class="where" id="c-sub"></div></div>
@@ -471,7 +474,7 @@ function renderIdle(m){
   txt($('i-sub'),m.sub);
   fit($('i-t'),64,30,160);
 }
-function renderCam(m){txt($('c-sub'),m.sub)}
+function renderCam(m){const old=m.bug==='live';$('c-bug').hidden=!old;$('c-mark').hidden=old;txt($('c-sub'),m.sub)}
 
 /* like fit(), but "one line" means less than two line boxes: Thai tone marks above the line add to scrollHeight */
 function fitT(el,max,min,maxH,oneMin){

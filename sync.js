@@ -217,4 +217,7 @@ function watchStatus(){
 // phone camera handshake: one staff-only note per field
 const rtcRef=f=>doc(db,'rtc',venue+'_'+f);
 const rtcSend=(f,d)=>setDoc(rtcRef(f),d,{merge:true}).catch(()=>{}),rtcWatch=(f,cb)=>onSnapshot(rtcRef(f),s=>{if(!s.metadata.hasPendingWrites)cb(s.data()||null)},()=>{});
-window.PT_BACKEND={push,enter,sign,getSign,rtcSend,rtcWatch,beat,dropStatus,ctrlSend,snapSend,role:()=>{if(venue)watchTimers()}};
+// viewers' channels: one public document, written by the desk, read by watch.html
+const watchRef=doc(db,'app','watch');
+const watchSend=d=>setDoc(watchRef,d).catch(fail),watchOn=cb=>onSnapshot(watchRef,s=>{if(!s.metadata.hasPendingWrites)cb(s.data()||null)},()=>{});
+window.PT_BACKEND={watchSend,watchOn,push,enter,sign,getSign,rtcSend,rtcWatch,beat,dropStatus,ctrlSend,snapSend,role:()=>{if(venue)watchTimers()}};

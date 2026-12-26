@@ -1627,6 +1627,8 @@ const OA_BGM={'':'ไม่มีเพลง','pt_loop.wav':'สดใส ป�
 // tools/studio_helper.py on this computer keeps copies of the clips that OBS can jump inside
 // the graphics come in ten looks (themes/<name>.html, one contract: themes/CONTRACT.md); the desk's dropdown picks one
 const OA_THEMES={sports:'ทีวีกีฬา',esports:'อีสปอร์ต',minimal:'มินิมอล',thaitv:'ทีวีไทย',arcade:'อาร์เคด',poster:'โปสเตอร์',blueprint:'บลูพรินต์',playful:'เด็กสนุก',cinema:'ภาพยนตร์',light:'สว่าง'};
+// the camera's corner in the cinema look: the faint company logo, or the LIVE box it had before
+const OA_BUGS={logo:'โลโก้จาง',live:'LIVE + ชื่อสนาม'};
 const OA_HELPER='http://127.0.0.1:8788';
 // the walking camera (DJI Osmo Pocket 4P through the Mimo app) sends RTMP to MediaMTX on this computer
 // (rtmp://<this computer>:1935/live/osmo); OBS reads it back over RTSP, which carries the camera's H.265 picture well
@@ -1637,12 +1639,12 @@ const OA_OSMO='PT Osmo',OA_OSMO_URL='rtsp://127.0.0.1:8554/live/osmo';
 const OA_FIELD='PT สนามสด',OA_FIELDS='PT ภาพสนาม';
 const OA_PHONE='PT มือถือ',oaSite=()=>location.origin+location.pathname+location.search;
 const OA={H:null,hsig:'',files:[],webm:[],stable:new Set(),ipSeen:'',list:[],order:[],played:new Set(),bad:new Map(),auto:true,delay:0,prog:'all',skipSetup:true,cur:null,nextM:null,phase:'idle',err:'',
-  ws:'ws://127.0.0.1:4455',pw:'',theme:'sports',ads:'',advid:'',snd:'',credit:'',brk:null,cache:{},helperOk:false,hlGroup:'',hlRound:1,hl:null,brkMode:'break',brkMin:5,brkAuto:true,brkHl:false,brollVol:0,blocks:true,progOrder:[],block:'',blockShown:'',brkShow:'ads',board:null,boardHas:false,boardErr:'',boardAt:0,boardSig:'',sfx:false,bgm:'pt_loop.wav',obsWant:false,field:{main:'',layout:'big'},fl:null,obsState:'off',obsErr:'',scene:'',stat:null,hold:false,offAir:false,shown:0,cursor:0,dur:0,paused:false,gen:0,waitAt:0,waitFn:null};
+  ws:'ws://127.0.0.1:4455',pw:'',theme:'sports',bug:'logo',ads:'',advid:'',snd:'',credit:'',brk:null,cache:{},helperOk:false,hlGroup:'',hlRound:1,hl:null,brkMode:'break',brkMin:5,brkAuto:true,brkHl:false,brollVol:0,blocks:true,progOrder:[],block:'',blockShown:'',brkShow:'ads',board:null,boardHas:false,boardErr:'',boardAt:0,boardSig:'',sfx:false,bgm:'pt_loop.wav',obsWant:false,field:{main:'',layout:'big'},fl:null,obsState:'off',obsErr:'',scene:'',stat:null,hold:false,offAir:false,shown:0,cursor:0,dur:0,paused:false,gen:0,waitAt:0,waitFn:null};
 try{const k=JSON.parse(localStorage.getItem('ptarena:oa')||'{}');OA.order=k.order||[];OA.played=new Set(k.played||[]);OA.auto=k.auto!==false;OA.delay=k.delay||0;OA.prog=k.prog||'all';OA.skipSetup=k.skipSetup!==false;OA.tests=!!k.tests;
   OA.ws=k.ws||OA.ws;OA.pw=k.pw||'';OA.ipSeen=k.ipSeen||'';OA.obsWant=!!k.obsWant;
   if(k.field&&typeof k.field.main==='string')OA.field={main:k.field.main,layout:k.field.layout==='one'?'one':'big'};
-  OA.ads=k.ads||'';OA.advid=k.advid||'';OA.snd=k.snd||'';OA.credit=k.credit||'';OA.brkMode=k.brkMode||'break';OA.brkMin=k.brkMin||5;OA.brkAuto=k.brkAuto!==false;OA.brkHl=k.brkHl===true;OA.brollVol=Math.max(0,Math.min(100,+k.brollVol||0));OA.blocks=k.blocks!==false;OA.progOrder=Array.isArray(k.progOrder)?k.progOrder.filter(x=>typeof x==='string'):[];OA.brkShow=k.brkShow in OA_SHOW?k.brkShow:'ads';OA.sfx=k.sfx===true;OA.bgm=k.bgm in OA_BGM?k.bgm:'pt_loop.wav';OA.theme=k.theme in OA_THEMES?k.theme:'sports'}catch(e){}
-const oaKeep=()=>{try{localStorage.setItem('ptarena:oa',JSON.stringify({order:OA.order,played:[...OA.played],auto:OA.auto,delay:OA.delay,prog:OA.prog,skipSetup:OA.skipSetup,tests:OA.tests,ws:OA.ws,pw:OA.pw,ipSeen:OA.ipSeen,obsWant:OA.obsWant,field:OA.field,ads:OA.ads,advid:OA.advid,snd:OA.snd,credit:OA.credit,brkMode:OA.brkMode,brkMin:OA.brkMin,brkAuto:OA.brkAuto,brkHl:OA.brkHl,brollVol:OA.brollVol,blocks:OA.blocks,progOrder:OA.progOrder,brkShow:OA.brkShow,sfx:OA.sfx,bgm:OA.bgm,theme:OA.theme}))}catch(e){}};
+  OA.ads=k.ads||'';OA.advid=k.advid||'';OA.snd=k.snd||'';OA.credit=k.credit||'';OA.brkMode=k.brkMode||'break';OA.brkMin=k.brkMin||5;OA.brkAuto=k.brkAuto!==false;OA.brkHl=k.brkHl===true;OA.brollVol=Math.max(0,Math.min(100,+k.brollVol||0));OA.blocks=k.blocks!==false;OA.progOrder=Array.isArray(k.progOrder)?k.progOrder.filter(x=>typeof x==='string'):[];OA.brkShow=k.brkShow in OA_SHOW?k.brkShow:'ads';OA.sfx=k.sfx===true;OA.bgm=k.bgm in OA_BGM?k.bgm:'pt_loop.wav';OA.theme=k.theme in OA_THEMES?k.theme:'sports';OA.bug=k.bug in OA_BUGS?k.bug:'logo'}catch(e){}
+const oaKeep=()=>{try{localStorage.setItem('ptarena:oa',JSON.stringify({order:OA.order,played:[...OA.played],auto:OA.auto,delay:OA.delay,prog:OA.prog,skipSetup:OA.skipSetup,tests:OA.tests,ws:OA.ws,pw:OA.pw,ipSeen:OA.ipSeen,obsWant:OA.obsWant,field:OA.field,ads:OA.ads,advid:OA.advid,snd:OA.snd,credit:OA.credit,brkMode:OA.brkMode,brkMin:OA.brkMin,brkAuto:OA.brkAuto,brkHl:OA.brkHl,brollVol:OA.brollVol,blocks:OA.blocks,progOrder:OA.progOrder,brkShow:OA.brkShow,sfx:OA.sfx,bgm:OA.bgm,theme:OA.theme,bug:OA.bug}))}catch(e){}};
 const oaGroup=m=>`${m.prog} · สนาม ${m.field}`;
 // the queue's small line: the round, or the stage when a match has no round number; nothing rather than a bare "ROUND"
 const oaRoundTag=m=>m.round!==''&&m.round!=null?' · ROUND '+esc(m.round):m.stageName?' · '+esc(m.stageName):m.stage?' · STAGE '+esc(m.stage):'';
@@ -1793,6 +1795,30 @@ function oaQueue(){
 // walking phones: what the receiver page in OBS reports (live, shown), and the desk's pick
 const OAROAM={live:[],shown:'',pick:'',t:0,k:'',un:null};
 function oaRoamWatch(){if(OAROAM.un)return;OAROAM.un=rtcWatch(ROAMCTL,d=>{if(!d)return;Object.assign(OAROAM,{live:d.live??OAROAM.live,shown:d.shown??OAROAM.shown,pick:d.pick??OAROAM.pick,t:d.t??OAROAM.t});const k=JSON.stringify([OAROAM.live,OAROAM.shown,OAROAM.pick]);if(k!==OAROAM.k){OAROAM.k=k;oaDraw()}})||null}
+/* Viewers' channels: watch.html shows the ones switched on here. The whole list lives in one public document (app/watch);
+   in sample mode it stays in this browser. The tables follow RoboArena's field list for the Northeastern event. */
+const WATCH_CHS=[{id:'main',name:'รายการหลัก',sub:'ภาพรวมทั้งงาน'},{id:'T1',name:'KidsBiT',sub:'ประถม · มัธยม'},{id:'T2',name:'กู้ภัย',sub:'ประถม · มัธยม สนาม A'},
+  {id:'T3',name:'ดิลิฟเวอร์ลี่',sub:'ประถม · มัธยมต้น'},{id:'T4',name:'กู้ภัย',sub:'มัธยม สนาม B'},{id:'T7',name:'ดิลิฟเวอร์ลี่',sub:'มัธยมปลาย'}];
+const WATCH_KEY='ptarena:watch',watchYt=u=>(/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/)|studio\.youtube\.com\/video\/|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(u||'')||[])[1];
+const OAW={chs:null,un:null};
+const oawTake=d=>{const next=WATCH_CHS.map(c=>{const o=d?.channels?.find(x=>x.id===c.id);return{...c,url:o?.url||'',on:!!o?.on}});
+  if(JSON.stringify(next)===JSON.stringify(OAW.chs))return;OAW.chs=next;oaDraw()};
+function oawWatch(){
+  if(OAW.un)return;
+  if(CLOUD){OAW.un=window.PT_BACKEND?.watchOn(oawTake)||null;return}
+  const read=()=>{let d=null;try{d=JSON.parse(localStorage.getItem(WATCH_KEY))}catch(e){}oawTake(d)};
+  OAW.un=()=>{};addEventListener('storage',e=>{if(e.key===WATCH_KEY)read()});setTimeout(read);
+}
+const oawSave=()=>{const d={channels:OAW.chs};if(CLOUD)window.PT_BACKEND?.watchSend(d);else try{localStorage.setItem(WATCH_KEY,JSON.stringify(d))}catch(e){}};
+const oawBad=c=>!!c.url&&!watchYt(c.url);
+function oaWatchPanel(){
+  oawWatch();const link=new URL('watch.html'+(CLOUD?'':'?local'),location.href).href,n=(OAW.chs||[]).filter(c=>c.on).length;
+  return`<div class="panel oawatch"><div class="oah"><i></i>VIEWERS · ช่องคนดู <span class="mono">${n}</span><button class="btn sm oawl" data-act="copylink" data-u="${esc(link)}">ก๊อปลิงก์คนดู</button></div>
+    ${OAW.chs?OAW.chs.map(c=>`<div class="oawr ${c.on?'on':''}" data-w="${c.id}"><b>${c.id==='main'?'หลัก':c.id}</b><label><span>${esc(c.name)} <small>${esc(c.sub)}</small></span><input type="url" data-oaw="${c.id}" value="${esc(c.url)}" placeholder="วางลิงก์ไลฟ์ YouTube" autocomplete="off" spellcheck="false"><em class="small" ${oawBad(c)?'':'hidden'}>ลิงก์นี้ใช้ไม่ได้ ใช้ลิงก์จากปุ่มแชร์ของไลฟ์</em></label><button class="btn" data-act="oawon" data-v="${c.id}" aria-pressed="${c.on}" ${watchYt(c.url)?'':'disabled'}>${c.on?'● เปิดอยู่':'เปิดช่อง'}</button></div>`).join(''):'<p class="small muted" style="margin:0">กำลังโหลด…</p>'}</div>`;
+}
+// typing only touches its own row: drawing the desk again here would swallow the click that ends the typing
+const oawType=el=>{const c=OAW.chs.find(x=>x.id===el.dataset.oaw),r=el.closest('.oawr');c.url=el.value.trim();r.querySelector('em').hidden=!oawBad(c);r.querySelector('button').disabled=!watchYt(c.url)};
+const oawDone=el=>{oawType(el);const c=OAW.chs.find(x=>x.id===el.dataset.oaw);if(c.on&&!watchYt(c.url)){c.on=false;const b=el.closest('.oawr');b.classList.remove('on');b.querySelector('button').textContent='เปิดช่อง'}oawSave()};
 const oaDraw=()=>{if(S.ui.view==='onair'&&!document.activeElement?.closest?.('.oa input,.oa select'))render()};
 // where things are on this computer: what the helper says, unless a path was typed in the settings
 const oaSrc=()=>OA.H?.src||'',oaAds=()=>OA.ads||OA.H?.ads||'',oaAdvid=()=>OA.advid||OA.H?.advid||'',oaSnd=()=>OA.snd||OA.H?.music||'';
@@ -1868,7 +1894,7 @@ function oaStand(m){
   return{rank,top,next:oaNextName(m)};
 }
 const oaNextName=m=>{const n=OA.auto&&oaQueue().find(x=>oaReady(x)&&x.id!==m.id);return n?n.team:''};
-const oaIdleMsg=()=>({sub:VENUES.find(v=>v[0]===S.venue)[1]});
+const oaIdleMsg=()=>({sub:VENUES.find(v=>v[0]===S.venue)[1],bug:OA.bug});
 // a graphics page that has just loaded asks what is on; this answers with the present state
 function oaSay(){const m=OA.cur;
   OBS.say('theme',{name:OA.theme});if(OA.brk&&OA.brkShow!=='ads')oaBoardSay(true);else oaBoardOff();
@@ -2579,6 +2605,7 @@ function vOnair(){
         </div>`})()}
         <div class="panel"><div class="oah"><i></i>PROGRAM · ฉากที่ออกอากาศ <button class="btn sm oasfx" data-act="oasfx" aria-pressed="${OA.sfx}">${OA.sfx?'🔊':'🔇'} เสียง SFX</button><label class="cc oatheme"><span>ภาค</span><select id="oavenue">${VENUES.map(v=>`<option value="${v[0]}" ${v[0]===S.venue?'selected':''}>${v[1]}</option>`).join('')}</select></label><label class="cc oatheme"><span>ธีมกราฟิก</span><select id="oatheme">${Object.entries(OA_THEMES).map(([k,t])=>`<option value="${k}" ${OA.theme===k?'selected':''}>${t}</option>`).join('')}</select></label></div>
           <div class="row">${[[OA_SCENE,'🎞 รีเพลย์'],[OA_BREAK,'☕ พักเบรก'],[OA_CAM,'🎥 กล้องเดิน'],[OA_FIELD,'📡 สนามสด']].map(([s,t])=>`<button class="btn oascb" data-act="oascene" data-v="${esc(s)}" aria-pressed="${OA.scene===s}" ${on?'':'disabled'}>${t}</button>`).join('')}</div>
+          ${OA.theme==='cinema'?`<div class="row"><label class="cc"><span>มุมจอกล้อง</span><select id="oabug">${Object.entries(OA_BUGS).map(([k,t])=>`<option value="${k}" ${OA.bug===k?'selected':''}>${t}</option>`).join('')}</select></label></div>`:''}
           ${on&&OA.scene&&OA.scene!==OA_SCENE&&OA.scene!==OA_CAM&&OA.scene!==OA_BREAK&&OA.scene!==OA_FIELD?`<p class="small muted" style="margin:0">ตอนนี้ OBS อยู่ฉาก "${esc(OA.scene)}"</p>`:''}
           ${on?`<div class="row"><button class="btn ${live?'bad':''}" data-act="oastream">${live?'■ หยุดไลฟ์':'● เริ่มไลฟ์'}</button><button class="btn" data-act="oarec" ${OA.batch?'disabled':''}>${rec?'■ หยุดอัด':'⏺ เริ่มอัด'}</button></div>`:''}</div>
         <div class="panel oabrkp ${OA.brk?'on':''}"><div class="oah"><i></i>BREAK · พักเบรก / นับถอยหลัง</div>
@@ -2625,6 +2652,7 @@ function vOnair(){
               <div class="oaphs">${ROAMS.map((c,i)=>`<span class="oaphc"><button class="btn oaph ${live.includes(c)?'oaphon':''}" data-act="oaphone" data-v="${c}" aria-pressed="${sel===c}" title="${live.includes(c)?'ต่ออยู่ · กดเพื่อขึ้นจอ':'ยังไม่ได้ต่อ'}">📱 ${i+1}</button><button class="btn sm" data-act="copylink" data-u="${esc(oaSite()+'#cam-'+c)}">ก๊อปลิงก์</button></span>`).join('')}</div>
               <small class="muted">มือถือเครื่องละลิงก์ · ขอบเขียว = ต่ออยู่ · กดเลขเพื่อเลือกเครื่องขึ้นจอ · ลิงก์เครื่อง 1: <b class="mono">${esc(oaSite()+'#cam-'+ROAM)}</b></small></div></div>`})()}
         </div>
+        ${oaWatchPanel()}
         ${oaFieldPanel(H,on)}
         ${setup}
       </div>
@@ -2927,6 +2955,7 @@ document.addEventListener('click',e=>{
       if(CLOUD){if(!window.PT_BACKEND){toast('ยังโหลดไม่เสร็จ รอสักครู่แล้วกดใหม่');return}b.disabled=true;
         window.PT_BACKEND.enter(v).then(ok=>{if(!ok)toast('รหัสไม่ถูกต้อง');render()}).catch(()=>{toast('เข้าไม่ได้ เช็กเน็ตแล้วกดใหม่');render()});return}
       if(v!==S.staffPin){toast('รหัสไม่ถูกต้อง');return}keepStaff();break}
+    case'oawon':{const c=OAW.chs.find(x=>x.id===b.dataset.v);if(!watchYt(c.url))return;c.on=!c.on;oawSave();render();return}
     case'copylink':navigator.clipboard?.writeText(b.dataset.u).then(()=>toast('คัดลอกลิงก์แล้ว')).catch(()=>toast('คัดลอกไม่ได้ในหน้าต่างนี้'));return;
     case'full':{const st=$('#stage');if(st.requestFullscreen)st.requestFullscreen().catch(()=>toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้'));else toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้');return}
     case'imp':{const mode=b.dataset.mode,lines=$('#imp').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let ok=0,bad=[];const add=[];
@@ -2946,6 +2975,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target;
+  if(el.dataset?.oaw){oawDone(el);return}
   if(el.id==='venue'){S.venue=el.value;toast('เปลี่ยนเป็น'+VENUES.find(v=>v[0]===el.value)[1]+(CLOUD?'':' (โหมดตัวอย่างใช้ข้อมูลชุดเดียวกัน)'));save();render();return}
   if(el.dataset?.ctrl){const [f,part,key]=el.dataset.ctrl.split('|'),v=el.value;if(!v)return;
     (f==='*'?fieldsSorted().map(c=>c.field):[f]).forEach(x=>ctrlSend(x,part,{[key]:v}));toast(f==='*'?'ใช้กับทุกสนามแล้ว':'ส่งคำสั่งแล้ว');render();return}
@@ -2962,7 +2992,8 @@ document.addEventListener('change',e=>{
   if(el.id==='oavenue'){const v=VENUES.find(x=>x[0]===el.value);
     if(v&&v[0]!==S.venue&&confirm('สลับเป็น'+v[1]+'?\nทุกเครื่องจะเปลี่ยนตาม')){S.venue=v[0];save();OA.board=null;oaBoard();toast('เปลี่ยนเป็น'+v[1])}
     render();return}
-  if(el.id==='oatheme'){OA.theme=el.value;oaKeep();OBS.say('theme',{name:OA.theme});return}
+  if(el.id==='oatheme'){OA.theme=el.value;oaKeep();OBS.say('theme',{name:OA.theme});render();return}
+  if(el.id==='oabug'){OA.bug=el.value;oaKeep();if(!OA.brk&&(OA.scene===OA_CAM||OA.scene===OA_FIELD))OBS.say('cam',oaIdleMsg());return}
   if(el.id==='oabrkmin'){OA.brkMin=+el.value;oaKeep();return}
   if(el.id==='oadelay'){OA.delay=+el.value;oaKeep();render();return}
   if(el.id==='gsel'){GFX=GFX_LIST[el.value]?el.value:'strip';keep('ptarena:gfx',GFX);return}
@@ -2990,7 +3021,7 @@ document.addEventListener('change',e=>{
   if(bd==='staff'){S.staffPin=el.value.trim()||'2026';keepStaff()}
   S.ui.form=null;toast('บันทึกการตั้งค่าแล้ว');save();render();
 });
-document.addEventListener('input',e=>{if(e.target.dataset?.lens&&LENS){LENS.val[e.target.dataset.lens]=+e.target.value;lensApply()}if(e.target.dataset?.camadj&&CAMP.stream){const k=e.target.dataset.camadj,v=+e.target.value,m=CAM_ADJ_MODE[k];if(CAMP.adj[k])CAMP.adj[k].val=v;const zl=$(`[data-camadjv="${k}"]`);if(zl)zl.textContent=camAdjShow(v);CAMP.stream.getVideoTracks()[0].applyConstraints({advanced:[m?{[m]:'manual',[k]:v}:{[k]:v}]}).catch(()=>{})}if(e.target.id==='tfind'){S.ui.teamFind=e.target.value;$('#tlist').innerHTML=teamList()}if(e.target.id==='ckq'){S.ui.ckQuery=e.target.value;renderCkList()}if(e.target.id==='czoom'){CROP.z=+e.target.value;saveCrop()}});
+document.addEventListener('input',e=>{if(e.target.dataset?.oaw){oawType(e.target);return}if(e.target.dataset?.lens&&LENS){LENS.val[e.target.dataset.lens]=+e.target.value;lensApply()}if(e.target.dataset?.camadj&&CAMP.stream){const k=e.target.dataset.camadj,v=+e.target.value,m=CAM_ADJ_MODE[k];if(CAMP.adj[k])CAMP.adj[k].val=v;const zl=$(`[data-camadjv="${k}"]`);if(zl)zl.textContent=camAdjShow(v);CAMP.stream.getVideoTracks()[0].applyConstraints({advanced:[m?{[m]:'manual',[k]:v}:{[k]:v}]}).catch(()=>{})}if(e.target.id==='tfind'){S.ui.teamFind=e.target.value;$('#tlist').innerHTML=teamList()}if(e.target.id==='ckq'){S.ui.ckQuery=e.target.value;renderCkList()}if(e.target.id==='czoom'){CROP.z=+e.target.value;saveCrop()}});
 document.addEventListener('keydown',e=>{
   if(ROLE==='timer'&&S.ui.view==='timer'&&READY&&!needGate()&&clsOfField(LOCK)&&CLICKER.includes(e.key)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){e.preventDefault();if(!e.repeat)tPress(e.key===' '?'Space bar':e.key);return}
   if(ROLE==='staff'&&S.ui.view==='onair'&&!needGate()&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.repeat&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){

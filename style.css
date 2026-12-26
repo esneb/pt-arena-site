@@ -901,6 +901,19 @@ body.rxonly:before{display:none}
 body.rxonly .app,body.rxonly #toast,body.rxonly #net{display:none!important}
 .rxv{position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#000}
 .rxv[hidden]{display:none}
+/* desk: viewers' channels, one row per table */
+.oawl{margin-left:auto}
+.oawr{display:grid;grid-template-columns:44px minmax(0,1fr) 104px;gap:10px;align-items:end;padding:8px 0;border-top:1px solid var(--ra-line)}
+.oawr>b{align-self:center;font-size:16px}
+.oawr label{display:grid;gap:4px;min-width:0}
+.oawr label span{font-size:14px}
+.oawr small{color:var(--ra-muted)}
+.oawr input{width:100%;min-width:0;min-height:44px;padding:0 10px}
+.oawr em{font-style:normal;color:#ffb4b4}
+.oawr em[hidden]{display:none}
+.oawr .btn{min-height:44px;white-space:nowrap;padding:0 8px;align-self:start;margin-top:25px}
+.oawr.on>b{color:#b8f5c4}
+.oa .oawr.on .btn{border-color:#3fb950;color:#b8f5c4}
 /* #rx-LED on the hall's LED wall: black, never see-through, no mouse arrow */
 html:has(body.rxled),body.rxled{background:#000!important;cursor:none}
 #ledwait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;color:#c9d4ea;font-family:var(--f-body)}

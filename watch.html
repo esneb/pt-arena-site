@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ดูสด เลือกสนามได้ · PT Arena</title>
+<meta name="description" content="ดูสดการแข่งขันหุ่นยนต์ เลือกสนามที่อยากดูได้เอง">
+<meta name="theme-color" content="#020a22">
+<link rel="icon" href="logo-mark.png">
+<!-- Viewers' page: one player, one list of channels. Each channel is its own YouTube live. The desk's
+     "ช่องคนดู" box sets the links and switches channels on; only those show here, and the page follows by itself.
+     watch.html#T2 opens on that channel. ?local reads the sample-mode desk of this browser. ?demo plays clips (this computer only). -->
+<style>
+@font-face{font-family:Prompt;src:url(font/Prompt-Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Prompt;src:url(font/Prompt-Medium.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:Prompt;src:url(font/Prompt-SemiBold.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:Oxanium;src:url(font/Oxanium.ttf);font-weight:200 800;font-display:swap}
+:root{
+  --bg:#020a22; --raise:#0b1531; --raise-2:#15234a; --press:#081029; --line:#1c2a4d; --line-2:#4a5f98;
+  --ink:#f1f7ff; --ink-2:#a9bde3; --gold:#ffc62e; --gold-hover:#ffd45c; --gold-press:#e9b21f; --on-gold:#020a22; --focus:#ffe08a;
+  --num:Oxanium,Bahnschrift,sans-serif; --th:Prompt,"Leelawadee UI",sans-serif;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --r:10px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--th);min-height:100dvh;-webkit-tap-highlight-color:transparent}
+button,a{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h1,h2,p,ul{margin:0;padding:0}
+ul{list-style:none}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.page{display:grid;grid-template-columns:minmax(0,1fr);max-width:1760px;margin:0 auto}
+.top{display:flex;align-items:center;gap:var(--s3);padding:var(--s2) var(--s4);min-height:56px}
+.top img{width:36px;height:36px;border-radius:8px}
+.top h1{font-size:18px;font-weight:600;line-height:1.3}
+.top p{font-size:14px;color:var(--ink-2);line-height:1.3}
+
+.player{position:sticky;top:0;z-index:2;background:var(--bg)}
+.screen{position:relative;aspect-ratio:16/9;background:var(--press);overflow:hidden}
+.screen iframe,.screen video{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
+.sample{position:absolute;left:var(--s3);bottom:var(--s3);padding:var(--s1) var(--s2);border-radius:6px;background:var(--bg);font-size:14px;pointer-events:none}
+.wait{position:absolute;inset:0;display:grid;place-content:center;justify-items:start;gap:var(--s3);padding:var(--s4) 12%}
+.wait b{font-size:clamp(20px,3vw,32px);font-weight:600;line-height:1.3}
+.wait p{color:var(--ink-2)}
+
+.now{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding:var(--s3) var(--s4);border-bottom:1px solid var(--line)}
+.now h2{font-size:18px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.now p{font-size:14px;color:var(--ink-2)}
+.now>div{min-width:0}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:44px;padding:0 var(--s4);border:1px solid var(--line-2);border-radius:var(--r);background:var(--raise);font-weight:500;white-space:nowrap;text-decoration:none;cursor:pointer;flex:none}
+.btn:active{background:var(--press)}
+.btn.main{background:var(--gold);border-color:var(--gold);color:var(--on-gold)}
+.btn.main:active{background:var(--gold-press)}
+
+.guide{padding:var(--s4)}
+.guide h2{font-size:16px;font-weight:600;margin-bottom:var(--s2)}
+.list{display:grid;gap:var(--s2)}
+.ch{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:var(--s3);width:100%;min-height:68px;padding:var(--s2) var(--s4) var(--s2) var(--s3);border:1px solid var(--line);border-radius:var(--r);background:var(--raise);text-align:left;cursor:pointer}
+.ch:active{background:var(--press)}
+.ch .code{font:700 24px/1 var(--num);text-align:center}
+.ch .code img{display:block;width:36px;height:36px;margin:auto;border-radius:8px}
+.ch b{display:block;font-weight:600;line-height:1.35}
+.ch small{display:block;font-size:14px;line-height:1.4;color:var(--ink-2)}
+.ch .st{font-size:14px;color:var(--ink-2);white-space:nowrap}
+.ch.off .code{color:var(--ink-2)}
+.ch[aria-pressed=true]{background:var(--raise-2);border-color:var(--gold)}
+.ch[aria-pressed=true] .code,.ch[aria-pressed=true] .st{color:var(--gold)}
+.more{display:flex;margin-top:var(--s4)}
+.more .btn{width:100%}
+.keys{display:none}
+/* one channel or none: nothing to choose, so no list */
+.solo .guide h2,.solo .list,.solo .keys{display:none!important}
+.solo .more{margin-top:0}
+footer{padding:var(--s4);font-size:14px;color:var(--ink-2)}
+#say{position:fixed;left:50%;bottom:calc(var(--s5) + env(safe-area-inset-bottom));translate:-50% 0;z-index:5;padding:var(--s3) var(--s4);border-radius:var(--r);background:var(--ink);color:var(--bg);font-weight:500;white-space:nowrap}
+#say:empty{display:none}
+
+@media (hover:hover){
+  .btn:hover{background:var(--raise-2)} .btn.main:hover{background:var(--gold-hover)}
+  .ch:hover{border-color:var(--line-2)} .ch[aria-pressed=true]:hover{border-color:var(--gold)}
+}
+/* phone on its side: the picture beside a slim rail of channels. A swipe on the YouTube picture never scrolls the page,
+   so nothing may hide below it */
+@media (orientation:landscape) and (max-height:500px){
+  .page{grid-template-columns:minmax(0,1fr) 148px;height:100dvh;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  .top,.now,.guide h2,.more,footer,.ch small,.ch .st{display:none}
+  .player{position:static;display:grid;align-items:center;min-height:0}
+  .screen{width:min(100%,calc(100dvh*16/9));margin-left:auto}
+  .guide{padding:var(--s1) var(--s2);overflow-y:auto;min-height:0}
+  .list{gap:var(--s1)}
+  .ch{grid-template-columns:32px minmax(0,1fr);gap:var(--s2);min-height:56px;padding:var(--s1) var(--s2)}
+  .ch .code{font-size:18px} .ch .code img{width:28px;height:28px}
+  .ch b{font-size:14px;font-weight:500;white-space:nowrap}
+  .solo{grid-template-columns:minmax(0,1fr)} .solo .guide{display:none} .solo .screen{margin:auto}
+}
+@media (min-width:600px) and (max-width:999px) and (min-height:501px){
+  .list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* computer: channels beside the picture, everything on one screen without scrolling */
+@media (min-width:1000px) and (min-height:501px){
+  .page{grid-template-columns:minmax(0,1fr) clamp(320px,25vw,400px);column-gap:var(--s5);padding:0 var(--s5);
+    max-width:min(1760px,calc((100dvh - 200px)*16/9 + clamp(320px,25vw,400px) + 72px))}
+  .top{grid-column:1/-1;padding:var(--s3) 0;min-height:72px}
+  .top img{width:44px;height:44px}
+  .top h1{font-size:20px}
+  .player{position:static}
+  .screen{border-radius:var(--r)}
+  .now{padding:var(--s4) 0;border:0}
+  .now h2{font-size:22px}
+  .now p{font-size:16px}
+  .guide{padding:0}
+  .keys{display:block;margin-top:var(--s3);font-size:14px;color:var(--ink-2)}
+  footer{grid-column:1/-1;padding:var(--s2) 0 var(--s4)}
+  .solo{grid-template-columns:minmax(0,1fr);max-width:min(1760px,calc((100dvh - 260px)*16/9 + 48px))}
+  .solo .more .btn{width:auto}
+}
+</style>
+</head>
+<body>
+<div class="page solo" id="page">
+  <header class="top">
+    <img src="logo-mark.png" alt="PT Robotics" width="44" height="44">
+    <div><h1>ดูสด เลือกสนามได้</h1><p>ภาคตะวันออกเฉียงเหนือ · ร้อยเอ็ด</p></div>
+  </header>
+  <main class="player">
+    <div class="screen" id="screen"></div>
+    <div class="now">
+      <div aria-live="polite"><h2 id="name"></h2><p id="sub"></p></div>
+      <button class="btn" id="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg>แชร์ช่องนี้</button>
+    </div>
+  </main>
+  <nav class="guide" aria-labelledby="pick">
+    <h2 id="pick">เลือกช่อง</h2>
+    <ul class="list" id="list"></ul>
+    <p class="keys" id="keys"></p>
+    <div class="more"><a class="btn" href="https://pt-robotics.com/competition/2026/live" target="_blank" rel="noopener">ผลคะแนนและ VAR<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h11v11M19 5 5 19"/></svg></a></div>
+  </nav>
+  <footer>Developed by 5AM ROOM</footer>
+</div>
+<div id="say" role="status"></div>
+<script src="firebase-config.js"></script>
+<script>
+const Q=new URLSearchParams(location.search),HERE=['localhost','127.0.0.1'].includes(location.hostname);
+const $=id=>document.getElementById(id);
+const ytId=u=>(/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/)|studio\.youtube\.com\/video\/|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(u||'')||[])[1];
+const title=c=>c.id==='main'?c.name:c.id+' · '+c.name;
+const key=c=>c&&c.id+' '+(c.clip||ytId(c.url));
+const wanted=()=>location.hash.slice(1).toLowerCase();
+const clean=t=>{const d=document.createElement('div');d.textContent=t;return d.innerHTML};
+// all: every channel the desk knows · open: the ones viewers may watch · cur: the one picked · shown: what the player holds
+let all=[],open=[],cur=null,shown='';
+
+function picture(c,tapped){
+  if(c.clip){
+    const v=document.createElement('video');
+    Object.assign(v,{src:c.clip,loop:true,muted:true,autoplay:true,playsInline:true,controls:true});
+    const p=document.createElement('span');p.className='sample';p.textContent='ภาพตัวอย่าง';
+    return[v,p];
+  }
+  const f=document.createElement('iframe');
+  f.src='https://www.youtube-nocookie.com/embed/'+ytId(c.url)+'?playsinline=1&rel=0'+(tapped?'&autoplay=1':'');
+  f.title='ภาพสด '+title(c);f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;
+  f.referrerPolicy='strict-origin-when-cross-origin';
+  return[f];
+}
+function card(head,line){
+  const w=document.createElement('div'),h=document.createElement('b');w.className='wait';h.textContent=head;w.append(h);
+  if(open[0]){
+    const b=document.createElement('button'),o=open[0];b.className='btn main';b.textContent='ดู'+(o.id==='main'?'':' ')+title(o);b.onclick=()=>pick(o,true);w.append(b);
+  }else if(line){const p=document.createElement('p');p.textContent=line;w.append(p)}
+  return[w];
+}
+function draw(tapped){
+  const live=cur&&open.find(c=>c.id===cur.id),was=!!cur&&['live ','over '].some(k=>shown.startsWith(k+cur.id+' '));
+  if(live)cur=live;
+  // the player is replaced only when what it holds changes, so a change to another channel never restarts the picture
+  const now=live?'live '+key(live):cur?(was?'over ':'soon ')+cur.id+' '+(open[0]?.id||''):'none';
+  if(now!==shown){
+    shown=now;
+    $('screen').replaceChildren(...live?picture(live,tapped):cur?card(was?'ช่องนี้จบแล้ว':'ช่องนี้ยังไม่เริ่ม','กลับมาดูใหม่ตอนเริ่มแข่ง'):card('ตอนนี้ยังไม่มีไลฟ์','เปิดหน้านี้ไว้ได้ ภาพจะขึ้นเอง'));
+  }
+  $('name').textContent=cur?title(cur):'';$('sub').textContent=cur?cur.sub:'';$('share').hidden=!live;
+  $('page').classList.toggle('solo',open.length<(live?2:1));
+  const had=document.activeElement?.dataset?.id;
+  $('list').innerHTML=open.map(c=>`<li><button class="ch" data-id="${clean(c.id)}" aria-pressed="${c.id===cur?.id}">
+    <span class="code">${c.id==='main'?'<img src="logo-mark.png" alt="">':clean(c.id)}</span><span><b>${clean(c.name)}</b><small>${clean(c.sub)}</small></span><span class="st">${c.id===cur?.id?'กำลังดู':''}</span></button></li>`).join('');
+  if(had)[...document.querySelectorAll('.ch')].find(b=>b.dataset.id===had)?.focus();
+  $('keys').textContent=`กดเลข 1–${open.length} บนแป้นพิมพ์เพื่อเปลี่ยนช่อง`;
+}
+function pick(c,tapped){cur=c;if(tapped)history.replaceState(null,'','#'+c.id);draw(tapped)}
+function take(d){
+  all=(d?.channels||[]).filter(c=>c&&c.id&&c.name);open=all.filter(c=>c.on&&(c.clip||ytId(c.url)));
+  if(!cur)cur=all.find(c=>c.id.toLowerCase()===wanted())||open[0]||null;
+  draw(false);
+}
+$('list').onclick=e=>{const b=e.target.closest('.ch');if(b)pick(open.find(c=>c.id===b.dataset.id),true)};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;const c=/^[1-9]$/.test(e.key)&&open[e.key-1];if(c)pick(c,true)});
+addEventListener('hashchange',()=>{const c=all.find(x=>x.id.toLowerCase()===wanted());if(c)pick(c,true)});
+
+let sayT;
+const say=t=>{$('say').textContent=t;clearTimeout(sayT);sayT=setTimeout(()=>{$('say').textContent=''},2500)};
+$('share').onclick=async()=>{
+  const url=location.href.split('#')[0]+'#'+cur.id;
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:'ดูสด '+title(cur),url})}catch(e){}return}
+  try{await navigator.clipboard.writeText(url);say('คัดลอกลิงก์แล้ว')}catch(e){say('คัดลอกไม่ได้ ใช้ลิงก์บนแถบที่อยู่แทน')}
+};
+
+const note=(h,l)=>{if(!shown)$('screen').replaceChildren(...card(h,l))};
+$('share').hidden=true;note('กำลังโหลด…');
+if(HERE&&Q.has('demo')){
+  const c=(id,name,sub,f)=>({id,name,sub,on:true,clip:'stream/broll/'+encodeURIComponent(f)+'.mp4'});
+  take({channels:[c('main','รายการหลัก','ภาพรวมทั้งงาน','2026-10-19 16-50-35'),c('T1','KidsBiT','ประถม · มัธยม','2026-10-19 15-46-25'),c('T2','กู้ภัย','ประถม · มัธยม สนาม A','2026-10-19 16-08-29')]});
+}else if(Q.has('local')){
+  const read=()=>{let d=null;try{d=JSON.parse(localStorage.getItem('ptarena:watch'))}catch(e){}take(d)};
+  read();addEventListener('storage',e=>{if(e.key==='ptarena:watch')read()});
+}else{
+  const lost=()=>note('โหลดช่องไม่ได้','เช็กเน็ต แล้วเปิดหน้านี้ใหม่');
+  setTimeout(lost,12000);
+  (async()=>{
+    const G='https://www.gstatic.com/firebasejs/12.3.0/';
+    const [{initializeApp},{getFirestore,doc,onSnapshot}]=await Promise.all([import(G+'firebase-app.js'),import(G+'firebase-firestore.js')]);
+    // with no internet the first answer is an empty one from this device: that is not "no live"
+    onSnapshot(doc(getFirestore(initializeApp(window.PT_FIREBASE)),'app','watch'),s=>{if(s.exists()||!s.metadata.fromCache)take(s.data())},lost);
+  })().catch(lost);
+}
+</script>
+</body>
+</html>
