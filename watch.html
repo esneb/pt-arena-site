@@ -165,7 +165,7 @@ body{padding-bottom:var(--s4)}
 </div>
 <div id="say" role="status"></div>
 <script src="firebase-config.js"></script>
-<script src="replays.js?v=c26a6c75"></script>
+<script src="replays.js?v=3a859702"></script>
 <script>
 const Q=new URLSearchParams(location.search),HERE=['localhost','127.0.0.1'].includes(location.hostname);
 const $=id=>document.getElementById(id);
@@ -226,9 +226,10 @@ const thDay=d=>+d.slice(8)+' '+MON[d.slice(5,7)-1]+' '+(+d.slice(0,4)+543);
 const eventOf=d=>EV.find(e=>d>=e.from&&d<=e.to);
 let place=null,pastKey='';
 function takePast(more){
+  // the list in replays.js holds only finished lives, so those show even while the desk still has the channel open
   const seen=new Set(),now=new Set(open.map(c=>ytId(c.url)));
-  past=[...(window.PT_REPLAYS?.lives||[]),...(Array.isArray(more)?more:[])].filter(v=>{
-    if(!/^[\w-]{11}$/.test(v?.yt)||!/^\d{4}-\d\d-\d\d$/.test(v.day)||!eventOf(v.day)||seen.has(v.yt)||now.has(v.yt))return false;seen.add(v.yt);return true})
+  past=[...(window.PT_REPLAYS?.lives||[]),...(Array.isArray(more)?more:[]).filter(v=>!now.has(v?.yt))].filter(v=>{
+    if(!/^[\w-]{11}$/.test(v?.yt)||!/^\d{4}-\d\d-\d\d$/.test(v.day)||!eventOf(v.day)||seen.has(v.yt))return false;seen.add(v.yt);return true})
     .sort((a,b)=>a.day.localeCompare(b.day)||(a.ch!=='main')-(b.ch!=='main')||String(a.ch).localeCompare(String(b.ch))||String(a.at||'').localeCompare(String(b.at||'')));
   past=past.map(v=>{
     // a main live that was cut and started again: number its parts
