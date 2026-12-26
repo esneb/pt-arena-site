@@ -1627,8 +1627,8 @@ const OA_BGM={'':'ไม่มีเพลง','pt_loop.wav':'สดใส ป�
 // tools/studio_helper.py on this computer keeps copies of the clips that OBS can jump inside
 // the graphics come in ten looks (themes/<name>.html, one contract: themes/CONTRACT.md); the desk's dropdown picks one
 const OA_THEMES={sports:'ทีวีกีฬา',esports:'อีสปอร์ต',minimal:'มินิมอล',thaitv:'ทีวีไทย',arcade:'อาร์เคด',poster:'โปสเตอร์',blueprint:'บลูพรินต์',playful:'เด็กสนุก',cinema:'ภาพยนตร์',light:'สว่าง'};
-// the camera's corner in the cinema look: faint text saying where to see the scores, or the LIVE box it had before
-const OA_BUGS={text:'ตัวหนังสือจาง',live:'LIVE + ชื่อสนาม'};
+// the camera's corner in the cinema look: the company name in faint text, or the LIVE box it had before
+const OA_BUGS={text:'PT ROBOTICS จาง',live:'LIVE + ชื่อสนาม'};
 const OA_HELPER='http://127.0.0.1:8788';
 // the walking camera (DJI Osmo Pocket 4P through the Mimo app) sends RTMP to MediaMTX on this computer
 // (rtmp://<this computer>:1935/live/osmo); OBS reads it back over RTSP, which carries the camera's H.265 picture well

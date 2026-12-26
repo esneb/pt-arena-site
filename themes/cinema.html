@@ -189,14 +189,9 @@ body{position:relative;font-family:var(--th);color:var(--paper)}
 #close .foot .label{display:block;overflow:hidden;text-overflow:ellipsis}
 
 /* ===== CAM ===== */
-/* faint white text alone. Each minute opens with where to see the scores (10 s), then only the short company address
-   stays; the soft shadow keeps it readable on a white wall */
-#cam .mark{position:absolute;right:64px;bottom:50px;display:grid;justify-items:end;align-items:end}
-#cam .mark p{grid-area:1/1;font-weight:500;font-size:28px;line-height:1.35;text-align:right;white-space:nowrap;color:#fff;opacity:0;text-shadow:0 0 3px rgba(0,0,0,.6),0 1px 10px rgba(0,0,0,.55)}
-#cam .mark .more{animation:markmore 60s linear infinite}
-#cam .mark .home{animation:markhome 60s linear infinite}
-@keyframes markmore{0%,17%{opacity:.72}18%,99%{opacity:0}100%{opacity:.72}}
-@keyframes markhome{0%,18%{opacity:0}19%,98%{opacity:.72}99%,100%{opacity:0}}
+/* the company name alone, faint white and still; the soft shadow keeps it readable on a white wall */
+#cam .mark{position:absolute;right:64px;bottom:50px}
+#cam .mark p{font-weight:600;font-size:30px;line-height:1.35;letter-spacing:.08em;margin-right:-.08em;white-space:nowrap;color:#fff;opacity:.65;text-shadow:0 0 3px rgba(0,0,0,.6),0 1px 10px rgba(0,0,0,.55)}
 #cam .bug{position:absolute;left:64px;top:56px;display:flex;align-items:center;gap:22px;padding:18px 34px 18px 24px;background:rgba(8,11,18,.94);border:1px solid var(--rule)}
 #cam .bug img{height:80px;display:block;filter:drop-shadow(0 1px 8px rgba(0,0,0,.5))}
 #cam .bug .vr{width:1px;height:56px;background:var(--rule)}
@@ -317,7 +312,7 @@ body{text-wrap:balance}
 
 <!-- CAM -->
 <section class="card" id="cam">
-  <div class="mark f" id="c-mark" style="--d:.3"><p class="more">pt-robotics.com/competition/2026/live</p><p class="home">pt-robotics.com</p></div>
+  <div class="mark f" id="c-mark" style="--d:.3"><p>PT ROBOTICS</p></div>
   <div class="bug f" id="c-bug" hidden style="--d:.3">
     <img src="../logo-mark.png" alt="">
     <span class="vr"></span>
