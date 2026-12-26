@@ -920,6 +920,12 @@ body.rxonly .app,body.rxonly #toast,body.rxonly #net{display:none!important}
 .oafr input.has::placeholder{color:#89e2c0;opacity:1}
 .oafno{margin:0 0 8px}
 .oafno.bad{color:#ffb4b4}
+.oawp{padding-top:12px;border-top:1px solid var(--ra-line)}
+.oawp summary{min-height:32px;cursor:pointer;font-size:14px}
+.oawp div{display:flex;align-items:center;gap:12px;padding:4px 0;font-size:14px}
+.oawp div span{flex:1;min-width:0}
+.oawp a{color:#91c3ff}
+.oawp .btn{min-height:44px}
 .oa .oawr.on>.btn{border-color:#3fb950;color:#b8f5c4}
 /* #rx-LED on the hall's LED wall: black, never see-through, no mouse arrow */
 html:has(body.rxled),body.rxled{background:#000!important;cursor:none}

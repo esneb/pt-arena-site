@@ -73,20 +73,41 @@ svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:
 /* one channel or none: nothing to choose, so no list */
 .solo .guide h2,.solo .list{display:none!important}
 .solo .more{margin-top:0}
+/* finished lives: one province at a time, its days under each other */
+.past{padding:var(--s5) var(--s4) var(--s4);border-top:1px solid var(--line);min-width:0}
+.past h2{font-size:20px;font-weight:600;line-height:1.35}
+.where{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
+.where button{min-height:44px;padding:0 var(--s4);border:1px solid var(--line-2);border-radius:var(--r);background:none;font-weight:500;white-space:nowrap;cursor:pointer}
+.where button:active{background:var(--press)}
+.where button[aria-pressed=true]{background:var(--raise-2);border-color:var(--gold);color:var(--gold)}
+.past h3{margin:var(--s5) 0 var(--s2);font-size:16px;font-weight:500;color:var(--ink-2)}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:var(--s3)}
+.re{display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:var(--s3);width:100%;padding:0;border:1px solid var(--line);border-radius:var(--r);background:var(--raise);overflow:hidden;text-align:left;cursor:pointer}
+.re:active{background:var(--press)}
+.re .pic{position:relative;aspect-ratio:16/9;background:var(--press)}
+.re img{display:block;width:100%;height:100%;object-fit:cover}
+.re i{position:absolute;right:var(--s1);bottom:var(--s1);padding:0 var(--s1);border-radius:4px;background:var(--bg);font:600 12px/1.5 var(--num);font-style:normal}
+.re b{display:block;font-weight:600;line-height:1.35}
+.re small{display:block;font-size:14px;line-height:1.4;color:var(--ink-2)}
+.re[aria-pressed=true]{background:var(--raise-2);border-color:var(--gold)}
+.re[aria-pressed=true] b{color:var(--gold)}
 body{padding-bottom:var(--s4)}
 #say{position:fixed;left:50%;bottom:calc(var(--s5) + env(safe-area-inset-bottom));translate:-50% 0;z-index:5;padding:var(--s3) var(--s4);border-radius:var(--r);background:var(--ink);color:var(--bg);font-weight:500;white-space:nowrap}
 #say:empty{display:none}
 
 @media (hover:hover){
   .btn:hover{background:var(--raise-2)} .btn.main:hover{background:var(--gold-hover)}
+  .where button:hover{background:var(--raise-2)}
+  .re:hover{border-color:var(--line-2)} .re[aria-pressed=true]:hover{border-color:var(--gold)}
   .ch:hover{border-color:var(--line-2)} .ch[aria-pressed=true]:hover{border-color:var(--gold)}
 }
 /* phone on its side: the picture beside a slim rail of channels. A swipe on the YouTube picture never scrolls the page,
    so nothing may hide below it */
 @media (orientation:landscape) and (max-height:500px){
-  .page{grid-template-columns:minmax(0,1fr) 148px;height:100dvh;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  .page{grid-template-columns:minmax(0,1fr) 148px;grid-template-rows:100dvh auto;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
   body{padding-bottom:0}
   .top,.now,.guide h2,.more,.ch small,.ch .st{display:none}
+  .past{grid-column:1/-1}
   .player{position:static;display:grid;align-items:center;min-height:0}
   .screen{width:min(100%,calc(100dvh*16/9));margin-left:auto}
   .guide{padding:var(--s1) var(--s2);overflow-y:auto;min-height:0}
@@ -112,6 +133,7 @@ body{padding-bottom:var(--s4)}
   .now h2{font-size:22px}
   .now p{font-size:16px}
   .guide{padding:0}
+  .past{grid-column:1/-1;margin-top:var(--s4);padding:var(--s5) 0 var(--s4)}
   .solo{grid-template-columns:minmax(0,1fr);max-width:min(1760px,calc((100dvh - 260px)*16/9 + 48px))}
   .solo .more .btn{width:auto}
 }
@@ -135,19 +157,27 @@ body{padding-bottom:var(--s4)}
     <ul class="list" id="list"></ul>
     <div class="more"><a class="btn" href="https://pt-robotics.com/competition/2026/live" target="_blank" rel="noopener">ผลคะแนนและ VAR<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h11v11M19 5 5 19"/></svg></a></div>
   </nav>
+  <section class="past" id="past" aria-labelledby="again" hidden>
+    <h2 id="again">ดูย้อนหลัง</h2>
+    <div class="where" id="where"></div>
+    <div id="days"></div>
+  </section>
 </div>
 <div id="say" role="status"></div>
 <script src="firebase-config.js"></script>
+<script src="replays.js?v=a6ca8bcc"></script>
 <script>
 const Q=new URLSearchParams(location.search),HERE=['localhost','127.0.0.1'].includes(location.hostname);
 const $=id=>document.getElementById(id);
 const ytId=u=>(/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/)|studio\.youtube\.com\/video\/|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(u||'')||[])[1];
-const title=c=>c.id==='main'?c.name:c.id+' · '+c.name;
+const title=c=>c.id==='main'||c.past?c.name:c.id+' · '+c.name;
 const key=c=>c&&c.id+' '+(c.clip||ytId(c.url));
 const wanted=()=>location.hash.slice(1).toLowerCase();
+const byHash=()=>all.find(c=>c.id.toLowerCase()===wanted())||past.find(c=>'#'+c.id===location.hash);
 const clean=t=>{const d=document.createElement('div');d.textContent=t;return d.innerHTML};
 // all: every channel the desk knows · open: the ones viewers may watch · cur: the one picked · shown: what the player holds
-let all=[],open=[],cur=null,shown='';
+// past: finished lives, each a channel of its own (id "v-" + its YouTube id) that plays in the same player
+let all=[],open=[],past=[],cur=null,shown='';
 
 // A page may start playing by itself only without sound. A tapped channel plays with sound, except on an iPhone.
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
@@ -161,7 +191,7 @@ function picture(c,tapped){
   }
   const f=document.createElement('iframe');
   f.src='https://www.youtube-nocookie.com/embed/'+ytId(c.url)+'?playsinline=1&rel=0'+auto(tapped);
-  f.title='ภาพสด '+title(c);f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;
+  f.title=(c.past?'ย้อนหลัง ':'ภาพสด ')+title(c);f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;
   f.referrerPolicy='strict-origin-when-cross-origin';
   return[f];
 }
@@ -173,37 +203,71 @@ function card(head,line){
   return[w];
 }
 function draw(tapped){
-  const live=cur&&open.find(c=>c.id===cur.id),was=!!cur&&['live ','over '].some(k=>shown.startsWith(k+cur.id+' '));
+  const live=cur&&(cur.past?cur:open.find(c=>c.id===cur.id)),was=!!cur&&['live ','over '].some(k=>shown.startsWith(k+cur.id+' '));
   if(live)cur=live;
   // the player is replaced only when what it holds changes, so a change to another channel never restarts the picture
   const now=live?'live '+key(live):cur?(was?'over ':'soon ')+cur.id+' '+(open[0]?.id||''):'none';
   if(now!==shown){
     shown=now;
-    $('screen').replaceChildren(...live?picture(live,tapped):cur?card(was?'ช่องนี้จบแล้ว':'ช่องนี้ยังไม่เริ่ม','กลับมาดูใหม่ตอนเริ่มแข่ง'):card('ตอนนี้ยังไม่มีไลฟ์','เปิดหน้านี้ไว้ได้ ภาพจะขึ้นเอง'));
+    $('screen').replaceChildren(...live?picture(live,tapped):cur?card(was?'ช่องนี้จบแล้ว':'ช่องนี้ยังไม่เริ่ม',past.length?'เลือกดูย้อนหลังได้ด้านล่าง':'กลับมาดูใหม่ตอนเริ่มแข่ง'):card('ตอนนี้ยังไม่มีไลฟ์',past.length?'เลือกดูย้อนหลังได้ด้านล่าง':'เปิดหน้านี้ไว้ได้ ภาพจะขึ้นเอง'));
   }
   $('name').textContent=cur?title(cur):'';$('sub').textContent=cur?cur.sub:'';$('share').hidden=!live;
-  $('page').classList.toggle('solo',open.length<(live?2:1));
+  $('page').classList.toggle('solo',open.length<(live&&!live.past?2:1));
   const had=document.activeElement?.dataset?.id;
   $('list').innerHTML=open.map(c=>`<li><button class="ch" data-id="${clean(c.id)}" aria-pressed="${c.id===cur?.id}">
     <span class="code">${c.id==='main'?'<img src="logo-mark.png" alt="">':clean(c.id)}</span><span><b>${clean(c.name)}</b><small>${clean(c.sub)}</small></span><span class="st">${c.id===cur?.id?'กำลังดู':''}</span></button></li>`).join('');
+  drawPast();
   if(had)[...document.querySelectorAll('.ch')].find(b=>b.dataset.id===had)?.focus();
 }
+/* ---------- finished lives ---------- */
+const EV=window.PT_REPLAYS?.events||[],MON=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const thDay=d=>+d.slice(8)+' '+MON[d.slice(5,7)-1]+' '+(+d.slice(0,4)+543);
+const eventOf=d=>EV.find(e=>d>=e.from&&d<=e.to);
+let place=null,pastKey='';
+function takePast(more){
+  const seen=new Set(),now=new Set(open.map(c=>ytId(c.url)));
+  past=[...(window.PT_REPLAYS?.lives||[]),...(Array.isArray(more)?more:[])].filter(v=>{
+    if(!/^[\w-]{11}$/.test(v?.yt)||!/^\d{4}-\d\d-\d\d$/.test(v.day)||!eventOf(v.day)||seen.has(v.yt)||now.has(v.yt))return false;seen.add(v.yt);return true})
+    .sort((a,b)=>a.day.localeCompare(b.day)||(a.ch!=='main')-(b.ch!=='main')||String(a.ch).localeCompare(String(b.ch))||String(a.at||'').localeCompare(String(b.at||'')));
+  past=past.map(v=>{
+    // a main live that was cut and started again: number its parts
+    const same=past.filter(x=>x.day===v.day&&x.ch===v.ch),part=same.length>1?' ช่วง '+(same.indexOf(v)+1):'',main=v.ch==='main';
+    return{id:'v-'+v.yt,past:true,url:'https://youtu.be/'+v.yt,day:v.day,ev:eventOf(v.day),len:v.len||'',at:v.at||'',yt:v.yt,
+      name:(main?'รายการหลัก':v.ch+' · '+(v.name||''))+part,note:main?'บรรยากาศภายในงาน':v.sub||'',sub:'ย้อนหลัง · '+eventOf(v.day).name+' · '+thDay(v.day)};
+  });
+}
+function drawPast(){
+  const evs=EV.filter(e=>past.some(c=>c.ev===e));$('past').hidden=!evs.length;if(!evs.length)return;
+  if(!evs.includes(place))place=cur?.ev||evs[0];
+  const k=place.from+(cur?.id||'')+past.map(c=>c.id);if(k===pastKey)return;pastKey=k;
+  const had=document.activeElement?.closest?.('#past button')?.dataset.k,mine=past.filter(c=>c.ev===place);
+  $('where').innerHTML=evs.map(e=>`<button data-k="${e.from}" aria-pressed="${e===place}">${clean(e.name)}</button>`).join('');
+  $('days').innerHTML=[...new Set(mine.map(c=>c.day))].map(d=>`<h3>${thDay(d)}</h3><div class="days">${mine.filter(c=>c.day===d).map(c=>`<button class="re" data-k="${c.id}" aria-pressed="${c.id===cur?.id}">
+    <span class="pic"><img src="https://i.ytimg.com/vi/${c.yt}/mqdefault.jpg" alt="" loading="lazy" width="320" height="180">${c.len?`<i>${clean(c.len)}</i>`:''}</span><span><b>${clean(c.name)}</b><small>${clean([c.note,c.at&&'เริ่ม '+c.at+' น.'].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`).join('');
+  if(had)document.querySelector(`#past [data-k="${had}"]`)?.focus({preventScroll:true});
+}
+$('past').onclick=e=>{
+  const k=e.target.closest('button')?.dataset.k;if(!k)return;
+  const ev=EV.find(x=>x.from===k);if(ev){place=ev;drawPast();return}
+  const c=past.find(x=>x.id===k);if(c){pick(c,true);scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+};
 function pick(c,tapped){cur=c;if(tapped)history.replaceState(null,'','#'+c.id);draw(tapped)}
 function take(d){
   // the saved list keeps the words it was saved with until the desk saves again
   all=(d?.channels||[]).filter(c=>c&&c.id&&c.name).map(c=>c.id==='main'?{...c,sub:'บรรยากาศภายในงาน'}:c);open=all.filter(c=>c.on&&(c.clip||ytId(c.url)));
-  if(!cur)cur=all.find(c=>c.id.toLowerCase()===wanted())||open[0]||null;
+  takePast(d?.past);
+  if(!cur){cur=byHash()||open[0]||null;if(cur?.ev)place=cur.ev}
   draw(false);
 }
 $('list').onclick=e=>{const b=e.target.closest('.ch');if(b)pick(open.find(c=>c.id===b.dataset.id),true)};
 addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;const c=/^[1-9]$/.test(e.key)&&open[e.key-1];if(c)pick(c,true)});
-addEventListener('hashchange',()=>{const c=all.find(x=>x.id.toLowerCase()===wanted());if(c)pick(c,true)});
+addEventListener('hashchange',()=>{const c=byHash();if(c)pick(c,true)});
 
 let sayT;
 const say=t=>{$('say').textContent=t;clearTimeout(sayT);sayT=setTimeout(()=>{$('say').textContent=''},2500)};
 $('share').onclick=async()=>{
   const url=location.href.split('#')[0]+'#'+cur.id;
-  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:'ดูสด '+title(cur),url})}catch(e){}return}
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({title:(cur.past?'ดูย้อนหลัง ':'ดูสด ')+title(cur),url})}catch(e){}return}
   try{await navigator.clipboard.writeText(url);say('คัดลอกลิงก์แล้ว')}catch(e){say('คัดลอกไม่ได้ ใช้ลิงก์บนแถบที่อยู่แทน')}
 };
 

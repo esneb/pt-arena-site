@@ -1876,16 +1876,19 @@ function oaRoamWatch(){if(OAROAM.un)return;OAROAM.un=rtcWatch(ROAMCTL,d=>{if(!d)
 const WATCH_CHS=[{id:'main',name:'รายการหลัก',sub:'บรรยากาศภายในงาน'},{id:'T1',name:'KidsBiT',sub:'ประถม · มัธยม'},{id:'T2',name:'กู้ภัย',sub:'ประถม · มัธยม สนาม A'},
   {id:'T3',name:'ดิลิฟเวอร์ลี่',sub:'ประถม · มัธยมต้น'},{id:'T4',name:'กู้ภัย',sub:'มัธยม สนาม B'},{id:'T7',name:'ดิลิฟเวอร์ลี่',sub:'มัธยมปลาย'}];
 const WATCH_KEY='ptarena:watch',watchYt=u=>(/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/)|studio\.youtube\.com\/video\/|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(u||'')||[])[1];
-const OAW={chs:null,un:null};
-const oawTake=d=>{const next=WATCH_CHS.map(c=>{const o=d?.channels?.find(x=>x.id===c.id);return{...c,url:o?.url||'',on:!!o?.on}});
-  if(JSON.stringify(next)===JSON.stringify(OAW.chs))return;OAW.chs=next;oaDraw()};
+const OAW={chs:null,past:[],un:null};
+const oawTake=d=>{const past=Array.isArray(d?.past)?d.past:[],moved=JSON.stringify(past)!==JSON.stringify(OAW.past);OAW.past=past;const next=WATCH_CHS.map(c=>{const o=d?.channels?.find(x=>x.id===c.id);return{...c,url:o?.url||'',on:!!o?.on}});
+  if(!moved&&JSON.stringify(next)===JSON.stringify(OAW.chs))return;OAW.chs=next;oaDraw()};
 function oawWatch(){
   if(OAW.un)return;
   if(CLOUD){OAW.un=window.PT_BACKEND?.watchOn(oawTake)||null;return}
   const read=()=>{let d=null;try{d=JSON.parse(localStorage.getItem(WATCH_KEY))}catch(e){}oawTake(d)};
   OAW.un=()=>{};addEventListener('storage',e=>{if(e.key===WATCH_KEY)read()});setTimeout(read);
 }
-const oawSave=()=>{const d={channels:OAW.chs};if(CLOUD)window.PT_BACKEND?.watchSend(d);else try{localStorage.setItem(WATCH_KEY,JSON.stringify(d))}catch(e){}};
+// every live that is opened is kept for "ดูย้อนหลัง" on the viewers' page, which shows it once it is no longer on air
+const thaiDay=()=>new Date(nowS()+7*3600000).toISOString().slice(0,10),thaiTime=()=>new Date(nowS()+7*3600000).toISOString().slice(11,16);
+const oawKeep=()=>OAW.chs.forEach(c=>{const yt=c.on&&watchYt(c.url);if(yt&&!OAW.past.some(p=>p.yt===yt))OAW.past=[...OAW.past,{yt,day:thaiDay(),at:thaiTime(),ch:c.id,name:c.name,sub:c.sub}]});
+const oawSave=()=>{oawKeep();const d={channels:OAW.chs,past:OAW.past};if(CLOUD)window.PT_BACKEND?.watchSend(d);else try{localStorage.setItem(WATCH_KEY,JSON.stringify(d))}catch(e){}};
 const oawBad=c=>!!c.url&&!watchYt(c.url);
 /* Field lives: the phone page leaves its request in the database, this page hands it to the sender on the live computer
    and puts the answer back; the picture itself goes phone → that computer → YouTube and never through this page.
@@ -2013,7 +2016,8 @@ function oaWatchPanel(){
   oawWatch();const link=new URL('watch.html'+(CLOUD?'':'?local'),location.href).href,n=(OAW.chs||[]).filter(c=>c.on).length;
   return`<div class="panel oawatch"><div class="oah"><i></i>VIEWERS · ช่องคนดู <span class="mono">${n}</span><button class="btn sm oawl" data-act="copylink" data-u="${esc(link)}">ก๊อปลิงก์คนดู</button></div>
     ${!OAF.s?'<p class="small muted oafno">ไลฟ์สนามจากมือถือ: ยังไม่ได้เปิดตัวส่งในเครื่องนี้ (open_Studio.cmd เปิดให้)</p>':OAF.s.receiver?'':'<p class="small oafno bad">ตัวรับภาพ MediaMTX ยังไม่เปิด (open_Studio.cmd เปิดให้)</p>'}
-    ${OAW.chs?OAW.chs.map(c=>`<div class="oawr ${c.on?'on':''}" data-w="${c.id}"><b>${c.id==='main'?'หลัก':c.id}</b><label><span>${esc(c.name)} <small>${esc(c.sub)}</small></span><input type="url" data-oaw="${c.id}" value="${esc(c.url)}" placeholder="วางลิงก์ไลฟ์ YouTube" autocomplete="off" spellcheck="false"><em class="small" ${oawBad(c)?'':'hidden'}>ลิงก์นี้ใช้ไม่ได้ ใช้ลิงก์จากปุ่มแชร์ของไลฟ์</em></label><button class="btn" data-act="oawon" data-v="${c.id}" aria-pressed="${c.on}" ${watchYt(c.url)?'':'disabled'}>${c.on?'● เปิดอยู่':'เปิดช่อง'}</button>${oafRow(c)}</div>`).join(''):'<p class="small muted" style="margin:0">กำลังโหลด…</p>'}</div>`;
+    ${OAW.chs?OAW.chs.map(c=>`<div class="oawr ${c.on?'on':''}" data-w="${c.id}"><b>${c.id==='main'?'หลัก':c.id}</b><label><span>${esc(c.name)} <small>${esc(c.sub)}</small></span><input type="url" data-oaw="${c.id}" value="${esc(c.url)}" placeholder="วางลิงก์ไลฟ์ YouTube" autocomplete="off" spellcheck="false"><em class="small" ${oawBad(c)?'':'hidden'}>ลิงก์นี้ใช้ไม่ได้ ใช้ลิงก์จากปุ่มแชร์ของไลฟ์</em></label><button class="btn" data-act="oawon" data-v="${c.id}" aria-pressed="${c.on}" ${watchYt(c.url)?'':'disabled'}>${c.on?'● เปิดอยู่':'เปิดช่อง'}</button>${oafRow(c)}</div>`).join(''):'<p class="small muted" style="margin:0">กำลังโหลด…</p>'}
+    ${OAW.past.length?`<details class="oawp"><summary>ย้อนหลังที่เก็บไว้ <span class="mono">${OAW.past.length}</span></summary>${[...OAW.past].reverse().map(p=>`<div><span>${esc(p.day)} ${esc(p.at||'')} · ${p.ch==='main'?'หลัก':esc(p.ch)}</span><a href="https://youtu.be/${esc(p.yt)}" target="_blank" rel="noopener">เปิดดู</a><button class="btn sm" data-act="oawdrop" data-v="${esc(p.yt)}">เอาออก</button></div>`).join('')}</details>`:''}</div>`;
 }
 // typing only touches its own row: drawing the desk again here would swallow the click that ends the typing
 const oawType=el=>{const c=OAW.chs.find(x=>x.id===el.dataset.oaw),r=el.closest('.oawr');c.url=el.value.trim();r.querySelector('em').hidden=!oawBad(c);r.querySelector('button').disabled=!watchYt(c.url)};
@@ -3161,6 +3165,9 @@ document.addEventListener('click',e=>{
     case'fcturn':{const ch=b.dataset.f;FC.turn[ch]=!OAF.s?.cams[ch]?.turn;localStorage.setItem(FC_TURN,JSON.stringify(FC.turn));OAF.at=0;oafLook();return}
     case'fcmon':localStorage.setItem(MON_KEY,JSON.stringify({show:b.dataset.v}));fcDraw();return;
     case'fcwin':window.open('monitor.html','ptmonitor','popup,width=1280,height=720');return;
+    case'oawdrop':{const p=OAW.past.find(x=>x.yt===b.dataset.v);if(!p)return;
+      if(OAW.chs.some(c=>c.on&&watchYt(c.url)===p.yt)){toast('ช่องนี้ยังเปิดอยู่ ปิดช่องก่อน');return}
+      OAW.past=OAW.past.filter(x=>x!==p);oawSave();render();return}
     case'oawon':{const c=OAW.chs.find(x=>x.id===b.dataset.v);if(!watchYt(c.url))return;c.on=!c.on;OAF.at=0;oawSave();render();oafLook();return}
     case'copylink':navigator.clipboard?.writeText(b.dataset.u).then(()=>toast('คัดลอกลิงก์แล้ว')).catch(()=>toast('คัดลอกไม่ได้ในหน้าต่างนี้'));return;
     case'full':{const st=$('#stage');if(st.requestFullscreen)st.requestFullscreen().catch(()=>toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้'));else toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้');return}
