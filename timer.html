@@ -16,6 +16,7 @@
   --gold-active:#e9b21f; --red:#ff5b4a; --red-band:#c4231b;
   --ui-bg:#060d22; --ui-line:#1c2a4d; --ui-line-strong:#33467a; --btn:#111c3a; --btn-hover:#1a2a54;
   --btn-active:#0b142c; --focus:#ffe08a; --shadow:rgba(0,0,0,.4);
+  --plate:rgba(6,13,34,.78); --logo-blue:#3268f5; --ice-soft:rgba(255,255,255,.82);
   --num:Oxanium,Bahnschrift,sans-serif; --th:Prompt,"Leelawadee UI",sans-serif;
   --slide:460ms cubic-bezier(.16,1,.3,1); --grow:700ms cubic-bezier(.65,0,.35,1);
 }
@@ -205,62 +206,36 @@ input{width:62px;text-align:center;font-family:var(--num);font-size:20px;padding
 input:hover{border-color:var(--ice-dim)}
 
 @media (max-width:900px){.app{grid-template-columns:1fr}}
-/* mini OBS badge (#mini): transparent page with a compact top-right HUD matching the LIVE badge */
-html:has(body.mini),body.mini{background:transparent;overflow:hidden}
-body.mini .fill,body.mini .app,body.mini .hint{display:none!important}
-body.mini .stage{position:fixed;top:3.2vh;right:3.2vw;width:auto;height:auto;aspect-ratio:auto;
-  background:rgba(11,16,26,.82);border:1px solid rgba(255,255,255,.14);border-radius:4px;
-  padding:10px 22px 14px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px);
-  overflow:hidden;container-type:normal}
-body.mini .band{position:static;inset:auto;height:auto;transform:none;background:none;border:none;pointer-events:auto}
-body.mini .event,body.mini .tag small,body.mini .over-msg{display:none!important}
-body.mini .row{position:static;inset:auto;flex-direction:column;align-items:flex-end;gap:2px;opacity:1;translate:none}
-body.mini .tag{font-size:13px;font-weight:500;letter-spacing:.06em;color:rgba(255,255,255,.75);text-align:right;line-height:1.2}
-body.mini .digits{display:flex!important;font-size:48px;line-height:1.05;color:var(--gold);text-shadow:0 2px 8px rgba(0,0,0,.5)}
-body.mini .digits b{width:.62em}
+/* The small pages laid over the camera in OBS: #mini (clock, top right), #sched and #note-left (bottom left),
+   #note and #sched-right (bottom right). One look for all, taken from the PT ROBOTICS lettering in the corner:
+   white on a dark see-through plate, with the logo's blue as the one accent. Red still means time is running out. */
+html:has(body.mini,body.note,body.note-left,body.sched,body.sched-right),body:is(.mini,.note,.note-left,.sched,.sched-right){background:transparent;overflow:hidden}
+body:is(.mini,.note,.note-left,.sched,.sched-right) :is(.fill,.app,.hint),body:is(.note,.note-left,.sched,.sched-right) .stage{display:none!important}
+.note-box,.sched-box{display:none}
+body.mini .stage,.note-box,.sched-box{background:var(--plate);border-radius:6px;box-shadow:0 6px 20px var(--shadow)}
+body:is(.note,.note-left) .note-box,body:is(.sched,.sched-right) .sched-box{display:block;position:fixed;bottom:50px;padding:12px 24px 15px;
+  border-bottom:4px solid var(--logo-blue)}
+/* raised so the PT ROBOTICS lettering under it stays in view */
+body:is(.note,.sched-right) :is(.note-box,.sched-box){right:64px;bottom:112px;text-align:right}
+body:is(.note-left,.sched) :is(.note-box,.sched-box){left:64px}
+:is(.note-box,.sched-box) p{margin:0;font-size:20px;font-weight:500;line-height:1.5;color:var(--ice-soft)}
+:is(.note-box,.sched-box) b{display:block;font-size:26px;font-weight:600;line-height:1.45;color:#fff}
+.note-box b{font-family:var(--num);letter-spacing:.03em}
+body.mini .stage{position:fixed;top:50px;right:64px;width:auto;height:auto;aspect-ratio:auto;padding:10px 24px 16px;overflow:hidden;container-type:normal}
+body.mini .band{position:static;height:auto;transform:none;background:none;border:none}
+body.mini :is(.event,.tag small,.over-msg){display:none!important}
+body.mini .row{position:static;flex-direction:column;align-items:flex-end;gap:0;opacity:1;translate:none}
+body.mini .tag{display:block;font-size:20px;font-weight:500;line-height:1.5;color:var(--ice-soft)}
+body.mini .digits{display:flex!important;margin-right:-.05em;font-size:54px;font-weight:700;line-height:1.05;color:#fff;-webkit-text-stroke:0;filter:none}
 body.mini .digits i{width:.26em}
-body.mini .stage.near .digits,body.mini .stage.last .digits,body.mini .stage.over .digits{color:var(--red)}
-body.mini .line{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--gold);opacity:1;translate:none}
-body.mini .stage.near .line,body.mini .stage.last .line,body.mini .stage.over .line{background:var(--red)}
-/* bottom-right broadcast note (#note): static transparent overlay for OBS */
-html:has(body.note),body.note{background:transparent;overflow:hidden}
-body.note .fill,body.note .stage,body.note .app,body.note .hint{display:none!important}
-.note-box{display:none}
-body.note .note-box{display:flex;flex-direction:column;align-items:flex-end;gap:3px;
-  position:fixed;right:3.2vw;bottom:3.2vh;padding:12px 20px;
-  background:rgba(11,16,26,.82);border:1px solid rgba(255,255,255,.14);border-right:4px solid var(--gold);
-  border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px);text-align:right}
-.note-box p{margin:0;font-size:17px;font-weight:500;line-height:1.35;color:rgba(255,255,255,.9)}
-.note-box b{font-family:var(--num);font-size:21px;font-weight:700;letter-spacing:.03em;color:var(--gold);line-height:1.25}
-/* bottom-left VAR badge (#note-left): same text as #note, mirrored to bottom-left */
-html:has(body.note-left),body.note-left{background:transparent;overflow:hidden}
-body.note-left .fill,body.note-left .stage,body.note-left .app,body.note-left .hint{display:none!important}
-body.note-left .note-box{display:flex;flex-direction:column;align-items:flex-start;gap:3px;
-  position:fixed;left:3.2vw;bottom:3.2vh;padding:12px 20px;
-  background:rgba(11,16,26,.82);border:1px solid rgba(255,255,255,.14);border-left:4px solid var(--gold);
-  border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px);text-align:left}
-/* bottom-left schedule badge (#sched): mirror of #note for morning practice notice */
-html:has(body.sched),body.sched{background:transparent;overflow:hidden}
-body.sched .fill,body.sched .stage,body.sched .app,body.sched .hint{display:none!important}
-.sched-box{display:none}
-body.sched .sched-box{display:flex;flex-direction:column;align-items:flex-start;gap:3px;
-  position:fixed;left:3.2vw;bottom:3.2vh;padding:12px 20px;
-  background:rgba(11,16,26,.82);border:1px solid rgba(255,255,255,.14);border-left:4px solid var(--gold);
-  border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px);text-align:left}
-.sched-box p{margin:0;font-size:17px;font-weight:500;line-height:1.35;color:rgba(255,255,255,.9)}
-.sched-box b{font-size:21px;font-weight:700;letter-spacing:.02em;color:var(--gold);line-height:1.25}
+body.mini .line{left:0;width:100%;bottom:0;height:4px;background:var(--logo-blue);opacity:1;translate:none}
+body.mini .stage:is(.near,.last,.over) .digits{color:var(--red)}
+body.mini .stage:is(.near,.last,.over) .line{background:var(--red)}
 /* full-screen picture display (#pic): shows bracket.webp edge-to-edge for TV/projector/OBS */
 html:has(body.pic),body.pic{background:#041029;overflow:hidden;cursor:none}
 body.pic .fill,body.pic .stage,body.pic .app,body.pic .hint{display:none!important}
 .pic-full{display:none}
 body.pic .pic-full{display:block;position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#041029}
-/* bottom-right schedule badge (#sched-right): same text as #sched, mirrored to bottom-right */
-html:has(body.sched-right),body.sched-right{background:transparent;overflow:hidden}
-body.sched-right .fill,body.sched-right .stage,body.sched-right .app,body.sched-right .hint{display:none!important}
-body.sched-right .sched-box{display:flex;flex-direction:column;align-items:flex-end;gap:3px;
-  position:fixed;right:3.2vw;bottom:3.2vh;padding:12px 20px;
-  background:rgba(11,16,26,.82);border:1px solid rgba(255,255,255,.14);border-right:4px solid var(--gold);
-  border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.45);backdrop-filter:blur(8px);text-align:right}
 @media (prefers-reduced-motion:reduce){
   .stage.live .band,.stage.live .row,.stage.live .line,.stage.live .digits,.stage.live .tag,.stage.live .tag small,.stage.live .over-msg>*,.hint,button{transition:none}
 }
@@ -569,10 +544,14 @@ if(window.PT_FIREBASE&&location.hash!=='#note'&&location.hash!=='#note-left'&&lo
     // Only display views (#screen, #mini) pull from Firebase; the control desk is always the source of truth
     // so reloading the desk never lets an older cloud state overwrite a running match.
     if(VIEW_ONLY){
+      // Only a message that arrives while this page is open tells the desk's clock from ours. The first one is
+      // the stored state, sent minutes or hours ago: taking its age as a clock difference put the time back.
+      let live=false;
       onSnapshot(timerRef,snap=>{
         if(!snap.exists())return;
-        const d=snap.data()||{};
-        const offset=(!snap.metadata.fromCache&&Number.isFinite(d.sentAt))?d.sentAt-Date.now():undefined;
+        const d=snap.data()||{},fresh=!snap.metadata.fromCache;
+        const offset=(live&&fresh&&Number.isFinite(d.sentAt))?d.sentAt-Date.now():undefined;
+        if(fresh)live=true;
         window._timerApply(d,offset);
       });
     }else{
