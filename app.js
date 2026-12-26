@@ -48,7 +48,7 @@ S=seed();
 // With firebase-config.js present the data comes from Firestore (sync.js); without it, from this browser only.
 const CLOUD=!!window.PT_FIREBASE;let READY=!CLOUD,CLOUD_STAFF=false;
 if(CLOUD){S.teams=[];S.runs=[];S.classes.forEach(c=>S.order[c.id]=[])}
-function cloudReady(){READY=true;render()}
+function cloudReady(){READY=true;render();camKeyLook()}
 if(CLOUD)setTimeout(()=>{if(!READY)$('#view').innerHTML='<div class="panel"><h2>โหลดข้อมูลไม่ได้</h2><ol style="margin:0;padding-left:20px"><li>เช็กว่าต่อเน็ตอยู่</li><li>รีเฟรชหน้านี้</li></ol></div>'},12000);
 
 /* ---------- storage: shared data lives in this browser for now (ui state stays per tab) ---------- */
@@ -108,12 +108,17 @@ const ROLE_TABS={rx:['rx'],view:['team','board','field','live'],judge:['judge','
 const STAFF_KEY='ptarena:staffcode',MYTEAM_KEY='ptarena:myteam',FIELD_KEY='ptarena:field';
 const rememberField=()=>{if(ROLE==='judge')try{localStorage.setItem(FIELD_KEY,S.ui.field)}catch(e){}};
 let ROLE='view',LOCK=null;
+// #cam-T1-<24 letters>: a field camera link that carries its own key, so the phone needs no staff code. The key only opens
+// that field's camera channel. CAMKEYOK: null = not checked yet, false = the database does not know this link (then the code is asked)
+let CAMKEY='',CAMKEYOK=null;
+const openCh=(ch,key)=>'open_'+ch+'_'+key,camKeyed=()=>ROLE==='cam'&&!!CAMKEY&&CAMKEYOK!==false,camCh=()=>camKeyed()?openCh(LOCK,CAMKEY):LOCK;
 function readHash(){
-  const h=decodeURIComponent(location.hash.slice(1)).trim(),m=/^(judge|timer|cam|rx)-(.+)$/i.exec(h);
+  const raw=decodeURIComponent(location.hash.slice(1)).trim(),ck=/^(cam-T\d)-([a-z0-9]{24})$/i.exec(raw),h=ck?ck[1]:raw,key=ck?ck[2].toLowerCase():'',m=/^(judge|timer|cam|rx)-(.+)$/i.exec(h);
   if(m){ROLE=m[1].toLowerCase();LOCK=m[2].toUpperCase()}else{LOCK=null;ROLE=h==='staff'||h==='screen'||h==='mc'||h==='judge'?h:'view'}
   // the match day itself runs on RoboArena now; this site is only the broadcast desk and its walking camera, so every
   // other link lands on the staff code and then the desk
   if(LOCK==='ROAM1')LOCK=ROAM;
+  if(key!==CAMKEY){CAMKEY=key;CAMKEYOK=null}
   if(!((ROLE==='cam'&&(isRoam(LOCK)||isFieldCam(LOCK)||LOCK===LED))||(ROLE==='rx'&&(LOCK===ROAM||LOCK===LED)))){ROLE='staff';LOCK=null}
   // #judge without a field: the judge picks the field on the page, and this phone remembers it
   if(ROLE==='judge'&&!LOCK){try{S.ui.field=localStorage.getItem(FIELD_KEY)||S.ui.field}catch(e){}}
@@ -122,14 +127,14 @@ function readHash(){
 const staffOk=()=>{if(CLOUD)return CLOUD_STAFF;try{return localStorage.getItem(STAFF_KEY)===S.staffPin}catch(e){return false}};
 const keepStaff=()=>{if(CLOUD)return;try{localStorage.setItem(STAFF_KEY,S.staffPin)}catch(e){}};
 // the sample-data mode (?local) holds nothing real, so it asks for no code
-const needGate=()=>CLOUD&&(ROLE==='judge'||ROLE==='timer'||ROLE==='cam'||ROLE==='rx'||ROLE==='staff')&&!staffOk();
+const needGate=()=>CLOUD&&(ROLE==='judge'||ROLE==='timer'||ROLE==='cam'||ROLE==='rx'||ROLE==='staff')&&!camKeyed()&&!staffOk();
 const rememberTeam=q=>{if(ROLE!=='staff')try{localStorage.setItem(MYTEAM_KEY,q)}catch(e){}};
 // slash = hidden, open eye = shown
 const eyeIcon=shown=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${shown?'':'<path d="M4 4l16 16"/>'}</svg>`;
-function vGate(){return`<div class="panel" style="max-width:420px;margin:0 auto;width:100%"><h2>สำหรับเจ้าหน้าที่</h2>
+function vGate(){return`<div class="panel" style="max-width:420px;margin:0 auto;width:100%"><h2>สำหรับเจ้าหน้าที่</h2>${CAMKEYOK===false?'<p class="small muted">ลิงก์กล้องนี้ใช้ไม่ได้ ขอลิงก์ใหม่จากห้องส่ง หรือใส่รหัส</p>':''}
   <div class="row gate"><span class="pw"><input type="password" id="sc" placeholder="รหัสเจ้าหน้าที่" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false"><button class="eye" data-act="eye" aria-label="แสดงรหัส" aria-pressed="false">${eyeIcon(false)}</button></span><button class="btn pri" data-act="gate">เข้า</button></div></div>`}
 document.addEventListener('fullscreenchange',()=>{if(S.ui.view==='timer'&&!document.fullscreenElement)render()});
-window.addEventListener('hashchange',()=>{readHash();window.PT_BACKEND?.role?.();render()});
+window.addEventListener('hashchange',()=>{readHash();window.PT_BACKEND?.role?.();render();camKeyLook()});
 
 /* ---------- shell ---------- */
 const ICO={onair:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 2l4 4 4-4M10 10l5 2.5-5 2.5z"/>',team:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
@@ -885,6 +890,23 @@ const rtcSend=(f,d)=>CLOUD?window.PT_BACKEND?.rtcSend(f,d):rtcBus.send(f,d);
 const rtcWatch=(f,cb)=>CLOUD?window.PT_BACKEND?.rtcWatch(f,cb):rtcBus.watch(f,cb);
 const iceDone=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,2500);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}})});
 
+// is this camera link one the desk has made? With no signal it stays undecided and is asked again
+async function camKeyLook(){
+  if(ROLE!=='cam'||!CAMKEY||CAMKEYOK!==null)return;
+  const key=CAMKEY;let ok=null;
+  try{ok=CLOUD?await window.PT_BACKEND.camLinkOk(openCh(LOCK,key)):JSON.parse(localStorage.getItem(CAMLINK_KEY)||'{}')[LOCK]===key}catch(e){}
+  if(key!==CAMKEY)return;
+  if(ok===null){setTimeout(camKeyLook,4000);return}
+  if(!ok&&CAMP.stream)camStop();
+  CAMKEYOK=ok;if(!ok)render();
+}
+const CAMLINK_KEY='ptarena:camlinks',newCamKey=()=>[...crypto.getRandomValues(new Uint8Array(24))].map(b=>(b%36).toString(36)).join('');
+// the keys of the field camera links, made once by the desk on the live computer and kept for staff only
+async function camLinks(){
+  if(CLOUD)return window.PT_BACKEND.camLinks(FIELDCAMS,newCamKey,openCh);
+  const k=JSON.parse(localStorage.getItem(CAMLINK_KEY)||'{}');FIELDCAMS.forEach(c=>k[c]=k[c]||newCamKey());localStorage.setItem(CAMLINK_KEY,JSON.stringify(k));return k;
+}
+
 // laptop side
 let PHONERTT=0,PHONE=null,PHONEPC=null,PHONESID='',RTCUN=null,PHONEMT=null,PHONELAG=500;   // PHONELAG: how far the phone picture is behind, in ms
 // The official time comes from the clicker and is never changed here. Only the clock drawn on the picture is held back
@@ -1163,7 +1185,7 @@ async function camStart(){
   // lens names only show once the camera is allowed, so the list is read after opening it
   try{CAMP.devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')}catch(e){}
   try{CAMP.wake=await navigator.wakeLock?.request('screen')}catch(e){}
-  if(!CAMP.un)CAMP.un=rtcWatch(LOCK,d=>{const pc=CAMP.pc;if(d&&d.answer&&d.asid===CAMP.sid&&pc&&!pc.currentRemoteDescription)pc.setRemoteDescription({type:'answer',sdp:d.answer}).catch(()=>{});
+  if(!CAMP.un)CAMP.un=rtcWatch(camCh(),d=>{const pc=CAMP.pc;if(d&&d.answer&&d.asid===CAMP.sid&&pc&&!pc.currentRemoteDescription)pc.setRemoteDescription({type:'answer',sdp:d.answer}).catch(()=>{});
     if(d&&d.lsid===CAMP.sid&&pc&&!!d.low!==!!CAMP.low){CAMP.low=!!d.low;const snd=pc.getSenders().find(x=>x.track?.kind==='video');if(snd)camBitrate(snd);camStatus()}})||null;
   render();camOffer();
 }
@@ -1179,7 +1201,7 @@ async function camSwap(){
 }
 function camStop(){
   // tells the laptop straight away, instead of leaving it on a frozen picture until the link times out
-  if(CAMP.sid)rtcSend(LOCK,{bye:CAMP.sid,offer:null,sid:null});
+  if(CAMP.sid)rtcSend(camCh(),{bye:CAMP.sid,offer:null,sid:null});
   CAMP.locked=false;CAMP.asks=0;
   try{CAMP.pc?.close()}catch(e){}CAMP.pc=null;CAMP.stream?.getTracks().forEach(t=>t.stop());CAMP.stream=null;CAMP.mic?.getTracks().forEach(t=>t.stop());CAMP.mic=null;CAMP.state='idle';CAMP.real='';
   try{CAMP.wake?.release()}catch(e){}CAMP.wake=null;render();
@@ -1202,7 +1224,7 @@ async function camOffer(){
   // ask the encoder for the full picture and the chosen smoothness; the network may still lower it on weak Wi-Fi
   await camBitrate(pc.getSenders().find(x=>x.track?.kind==='video'));
   await iceDone(pc);if(pc!==CAMP.pc)return;
-  const offer={sid,offer:pc.localDescription.sdp,t:Date.now()};rtcSend(LOCK,{...offer,answer:null,asid:null});
+  const offer={sid,offer:pc.localDescription.sdp,t:Date.now()};rtcSend(camCh(),{...offer,answer:null,asid:null});
   // the laptop page may open later: say it again until it answers. On the real site each repeat is one write to the
   // database, so it is quick (every 5 s) for the first minute, while someone stands waiting, then every 30 s.
   // A repeat must not carry answer:null, or it would wipe an answer that is on its way.
@@ -1211,7 +1233,7 @@ async function camOffer(){
   const gap=()=>CLOUD?(CAMP.asks<12?5000:30000):2000;
   const again=()=>{if(pc!==CAMP.pc||pc.currentRemoteDescription)return;
     if(++CAMP.asks%4===0)return camOffer();
-    rtcSend(LOCK,{...offer,t:Date.now()});setTimeout(again,gap())};
+    rtcSend(camCh(),{...offer,t:Date.now()});setTimeout(again,gap())};
   setTimeout(again,gap());
 }
 function tickTimer(){const el=$('#tm');if(!el||!clsOfField(LOCK))return;const t=timerOf(LOCK),ms=tElapsed(t);el.textContent=fmtMs(ms);el.classList.toggle('over',ms>=limitOf(LOCK))}
@@ -1818,16 +1840,19 @@ const oawBad=c=>!!c.url&&!watchYt(c.url);
 /* Field lives: the phone page leaves its request in the database, this page hands it to the sender on the live computer
    and puts the answer back; the picture itself goes phone → that computer → YouTube and never through this page.
    Only the desk opened on the live computer can reach the sender, so any other desk just sees the switches. */
-const OAF={s:null,un:null,at:0,busy:{}};
+const OAF={s:null,un:null,at:0,busy:{},keys:null,asking:false};
 const oafPost=(what,ch,q,body)=>fetch(OA_FIELDLIVE+'/'+what+'?ch='+ch+(q||''),{method:'POST',headers:{'Content-Type':'text/plain'},body:body||''});
 function oafListen(){
-  if(OAF.un)return;
-  OAF.un=FIELDCAMS.map(ch=>rtcWatch(ch,async d=>{
-    if(!OAF.s?.receiver||!d?.offer||!d.sid||d.asid===d.sid||OAF.busy[ch]===d.sid||Date.now()-(d.t||0)>120000)return;
-    OAF.busy[ch]=d.sid;
-    try{const r=await oafPost('offer',ch,'&sid='+encodeURIComponent(d.sid),d.offer);if(r.ok)rtcSend(ch,{answer:await r.text(),asid:d.sid})}catch(e){}
-    OAF.busy[ch]='';
-  }));
+  // a field's phone can come in two ways: the link with a key, or the plain link with the staff code
+  const on=(ch,at)=>rtcWatch(at,async d=>{
+    if(!OAF.s?.receiver||!d?.offer||!d.sid||d.asid===d.sid||OAF.busy[at]===d.sid||Date.now()-(d.t||0)>120000)return;
+    OAF.busy[at]=d.sid;
+    try{const r=await oafPost('offer',ch,'&sid='+encodeURIComponent(d.sid),d.offer);if(r.ok)rtcSend(at,{answer:await r.text(),asid:d.sid})}catch(e){}
+    OAF.busy[at]='';
+  });
+  if(!OAF.un)OAF.un=FIELDCAMS.map(ch=>on(ch,ch));
+  if(!OAF.keys&&!OAF.asking){OAF.asking=true;
+    camLinks().then(k=>{OAF.keys=k;FIELDCAMS.forEach(ch=>on(ch,openCh(ch,k[ch])));oaDraw()}).catch(()=>{}).finally(()=>{OAF.asking=false})}
 }
 async function oafLook(){
   // a computer without the sender is asked rarely
@@ -1848,7 +1873,7 @@ async function oafKey(el){
 const oafState=f=>f.out==='live'?['good','● กำลังส่ง YouTube']:f.out==='retry'?['bad','ส่งไม่ออก กำลังลองใหม่ · ตรวจคีย์']:f.out==='start'?['','กำลังต่อ YouTube…']:f.in?(f.key?['good','มือถือพร้อม']:['good','มือถือพร้อม · ใส่คีย์ก่อน']):['','รอมือถือ'];
 function oafRow(c){
   const f=OAF.s?.cams[c.id];if(!f)return'';const [k,t]=oafState(f);
-  return`<div class="oafr"><span class="tagx ${k}" title="${esc(f.error)}">${t}</span><button class="btn sm" data-act="copylink" data-u="${esc(oaSite()+'#cam-'+c.id)}">ก๊อปลิงก์มือถือ</button><input type="password" data-oafkey="${c.id}" aria-label="คีย์สตรีม ${c.id}" placeholder="${f.key?'มีคีย์แล้ว ✓':'วางคีย์สตรีม'}" class="${f.key?'has':''}" autocomplete="off" spellcheck="false"></div>`;
+  return`<div class="oafr"><span class="tagx ${k}" title="${esc(f.error)}">${t}</span><button class="btn sm" data-act="copylink" data-u="${esc(oaSite()+'#cam-'+c.id+(OAF.keys?'-'+OAF.keys[c.id]:''))}">ก๊อปลิงก์มือถือ</button><input type="password" data-oafkey="${c.id}" aria-label="คีย์สตรีม ${c.id}" placeholder="${f.key?'มีคีย์แล้ว ✓':'วางคีย์สตรีม'}" class="${f.key?'has':''}" autocomplete="off" spellcheck="false"></div>`;
 }
 function oaWatchPanel(){
   oawWatch();const link=new URL('watch.html'+(CLOUD?'':'?local'),location.href).href,n=(OAW.chs||[]).filter(c=>c.on).length;
@@ -3078,7 +3103,7 @@ document.addEventListener('keydown',e=>{
   if(e.target.id==='sc'){document.querySelector('[data-act="gate"]')?.click()}
   if(e.target.id==='pin'){document.querySelector('[data-act="pinok"]')?.click()}
 });
-readHash();
+readHash();if(!CLOUD)camKeyLook();
 render();
 // keeps the page on this device, so it opens again when the hall's internet is down (see sw.js)
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

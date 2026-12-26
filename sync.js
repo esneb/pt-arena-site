@@ -1,7 +1,7 @@
 /* Cloud backend: keeps S in step with Firestore. app.js stays the owner of S and of every screen;
    this file only copies changes both ways. Loaded only when firebase-config.js is present. */
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,serverTimestamp,getDocFromServer,doc,onSnapshot,setDoc,updateDoc,getDoc,getDocFromCache,deleteField,FieldPath} from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,serverTimestamp,getDocFromServer,doc,onSnapshot,setDoc,updateDoc,getDoc,getDocFromCache,deleteField,FieldPath,runTransaction} from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js';
 import {getAuth,onAuthStateChanged,signInAnonymously} from 'https://www.gstatic.com/firebasejs/12.3.0/firebase-auth.js';
 
 const app=initializeApp(window.PT_FIREBASE);
@@ -215,9 +215,18 @@ function watchStatus(){
   unsubS=onSnapshot(statusRef(venue),snap=>{const d=snap.data()||{};STATUS={};Object.entries(d).forEach(([k,v])=>{STATUS[k]={...v,t:v.t?.toMillis?.()||0}});if(S.ui.view==='devices')render()},()=>{});
 }
 // phone camera handshake: one staff-only note per field
-const rtcRef=f=>doc(db,'rtc',venue+'_'+f);
+// (a channel named open_<field>_<key> belongs to a camera link that carries its own key, the same at every venue)
+const rtcRef=f=>doc(db,'rtc',f.startsWith('open_')?f:venue+'_'+f);
+// keys of the camera links: staff only. The desk makes each link's channel; a phone can use one but never make one
+const camLinksRef=doc(db,'control','camlinks');
+const camLinks=(chs,make,name)=>runTransaction(db,async t=>{
+  const had=(await t.get(camLinksRef)).data()||{},k={...had},add=chs.filter(c=>!k[c]);
+  add.forEach(c=>{k[c]=make();t.set(rtcRef(name(c,k[c])),{t:0})});
+  if(add.length)t.set(camLinksRef,k);
+  return k});
+const camLinkOk=id=>getDocFromServer(rtcRef(id)).then(s=>s.exists(),e=>{if(e.code==='permission-denied')return false;throw e});
 const rtcSend=(f,d)=>setDoc(rtcRef(f),d,{merge:true}).catch(()=>{}),rtcWatch=(f,cb)=>onSnapshot(rtcRef(f),s=>{if(!s.metadata.hasPendingWrites)cb(s.data()||null)},()=>{});
 // viewers' channels: one public document, written by the desk, read by watch.html
 const watchRef=doc(db,'app','watch');
 const watchSend=d=>setDoc(watchRef,d).catch(fail),watchOn=cb=>onSnapshot(watchRef,s=>{if(!s.metadata.hasPendingWrites)cb(s.data()||null)},()=>{});
-window.PT_BACKEND={watchSend,watchOn,push,enter,sign,getSign,rtcSend,rtcWatch,beat,dropStatus,ctrlSend,snapSend,role:()=>{if(venue)watchTimers()}};
+window.PT_BACKEND={watchSend,watchOn,push,enter,sign,getSign,rtcSend,rtcWatch,camLinks,camLinkOk,beat,dropStatus,ctrlSend,snapSend,role:()=>{if(venue)watchTimers()}};
