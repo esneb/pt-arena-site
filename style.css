@@ -913,7 +913,14 @@ body.rxonly .app,body.rxonly #toast,body.rxonly #net{display:none!important}
 .oawr em[hidden]{display:none}
 .oawr .btn{min-height:44px;white-space:nowrap;padding:0 8px;align-self:start;margin-top:25px}
 .oawr.on>b{color:#b8f5c4}
-.oa .oawr.on .btn{border-color:#3fb950;color:#b8f5c4}
+.oafr{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.oawr .oafr .btn{margin:0;align-self:center}
+.oawr .oafr input{flex:1 1 150px;width:auto}
+.oafr .tagx{letter-spacing:0;font-size:13px}
+.oafr input.has::placeholder{color:#89e2c0;opacity:1}
+.oafno{margin:0 0 8px}
+.oafno.bad{color:#ffb4b4}
+.oa .oawr.on>.btn{border-color:#3fb950;color:#b8f5c4}
 /* #rx-LED on the hall's LED wall: black, never see-through, no mouse arrow */
 html:has(body.rxled),body.rxled{background:#000!important;cursor:none}
 #ledwait{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;color:#c9d4ea;font-family:var(--f-body)}

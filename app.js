@@ -102,6 +102,8 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');
 const ROAM='ROAM',ROAMS=[ROAM,'ROAM2','ROAM3','ROAM4'],ROAMCTL='ROAMCTL',isRoam=l=>ROAMS.includes(l),roamNo=l=>ROAMS.indexOf(l)+1;
 // LED: what OBS shows, sent straight to the laptop that drives the hall's LED wall (#cam-LED sends, #rx-LED shows; live.html opens them)
 const LED='LED';
+// #cam-T1 .. #cam-T7: one phone per field, sent by the live computer to that field's own YouTube live (tools/helper-rs field_live)
+const FIELDCAMS=['T1','T2','T3','T4','T7'],isFieldCam=l=>FIELDCAMS.includes(l);
 const ROLE_TABS={rx:['rx'],view:['team','board','field','live'],judge:['judge','board'],timer:['timer'],cam:['cam'],screen:['screen'],mc:['mc','board'],staff:['onair']};
 const STAFF_KEY='ptarena:staffcode',MYTEAM_KEY='ptarena:myteam',FIELD_KEY='ptarena:field';
 const rememberField=()=>{if(ROLE==='judge')try{localStorage.setItem(FIELD_KEY,S.ui.field)}catch(e){}};
@@ -112,7 +114,7 @@ function readHash(){
   // the match day itself runs on RoboArena now; this site is only the broadcast desk and its walking camera, so every
   // other link lands on the staff code and then the desk
   if(LOCK==='ROAM1')LOCK=ROAM;
-  if(!((ROLE==='cam'&&(isRoam(LOCK)||LOCK===LED))||(ROLE==='rx'&&(LOCK===ROAM||LOCK===LED)))){ROLE='staff';LOCK=null}
+  if(!((ROLE==='cam'&&(isRoam(LOCK)||isFieldCam(LOCK)||LOCK===LED))||(ROLE==='rx'&&(LOCK===ROAM||LOCK===LED)))){ROLE='staff';LOCK=null}
   // #judge without a field: the judge picks the field on the page, and this phone remembers it
   if(ROLE==='judge'&&!LOCK){try{S.ui.field=localStorage.getItem(FIELD_KEY)||S.ui.field}catch(e){}}
   if(ROLE!=='staff'){let q='';try{q=localStorage.getItem(MYTEAM_KEY)||''}catch(e){}S.ui.teamQuery=q}
@@ -166,7 +168,7 @@ function render(){
   if(!ROLE_TABS[ROLE].includes(S.ui.view))S.ui.view=ROLE_TABS[ROLE][0];
   renderShell();
   if(needGate()){$('#view').innerHTML=vGate();return}
-  if(LOCK&&!isRoam(LOCK)&&LOCK!==LED&&!clsOfField(LOCK)){$('#view').innerHTML=`<div class="panel"><h2>ไม่พบสนาม ${esc(LOCK)}</h2><p class="muted">ขอลิงก์ใหม่จากแอดมิน</p></div>`;return}
+  if(LOCK&&!isRoam(LOCK)&&!isFieldCam(LOCK)&&LOCK!==LED&&!clsOfField(LOCK)){$('#view').innerHTML=`<div class="panel"><h2>ไม่พบสนาม ${esc(LOCK)}</h2><p class="muted">ขอลิงก์ใหม่จากแอดมิน</p></div>`;return}
   if(LOCK)S.ui.field=LOCK;
   if(!clsOfField(S.ui.field))S.ui.field=fieldsSorted()[0].field;
   const v=S.ui.view;
@@ -983,7 +985,7 @@ async function rxAnswer(ch,d){
 // phone side
 // size choices for the phone, with the most the encoder may send for each (times 1.5 at 60 fps); a home or venue router carries this easily
 const CAM_RES={480:[854,480,4000000],720:[1280,720,10000000],1080:[1920,1080,16000000]};
-const camCap=()=>CAM_RES[CAMP.res][2]*(CAMP.fps>30?1.5:1);
+const camCap=()=>(isFieldCam(LOCK)?{480:1500000,720:4000000,1080:6500000}[CAMP.res]:CAM_RES[CAMP.res][2])*(CAMP.fps>30?1.5:1);
 const CAM_SHAPE={land:'แนวนอน',port:'แนวตั้ง',auto:'ตามการหมุนเครื่อง'};
 const CAMP={asks:0,mic:null,full:false,shape:CAM_SHAPE[keep('ptarena:camshape')]?keep('ptarena:camshape'):'land',locked:false,mode:keep('ptarena:cammode')==='sharp'?'sharp':'smooth',net:'',res:CAM_RES[keep('ptarena:camres')]?+keep('ptarena:camres'):1080,stream:null,pc:null,sid:'',state:'idle',fps:60,facing:'environment',dev:'',devs:[],adj:{},real:'',tries:[],wake:null,un:null,err:''};
 // the sending side for the LED wall: a computer with OBS, so none of the phone's knobs
@@ -1003,14 +1005,16 @@ function vLedCam(){
 }
 function vCam(){
   if(LOCK===LED)return vLedCam();
+  // the size must not change on the way: the picture goes on to YouTube untouched
+  if(isFieldCam(LOCK)&&!CAMP.field){CAMP.field=true;Object.assign(CAMP,{res:720,fps:30,shape:'land',mode:'sharp'})}
   const st={idle:['','ยังไม่ได้ส่งภาพ'],wait:['warn',camWait()],on:['ok',camOnTxt()],lost:['bad','หลุด กำลังต่อใหม่…']}[CAMP.state];
   return`<div class="campg">
-    <div class="row between"><b>${isRoam(LOCK)?'กล้องเดิน '+roamNo(LOCK)+' · ห้องส่ง':'กล้อง · สนาม '+esc(LOCK)}</b><span class="pill ${st[0]}" id="camst">${st[1]}</span></div>
+    <div class="row between"><b>${isRoam(LOCK)?'กล้องเดิน '+roamNo(LOCK)+' · ห้องส่ง':isFieldCam(LOCK)?'ไลฟ์ '+LOCK+' · '+esc(WATCH_CHS.find(c=>c.id===LOCK).name):'กล้อง · สนาม '+esc(LOCK)}</b><span class="pill ${st[0]}" id="camst">${st[1]}</span></div>
     ${CAMP.shape!=='auto'&&camPortrait()!==(CAMP.shape==='port')?`<div class="callout warn camrot"><b>หมุนมือถือเป็น${CAM_SHAPE[CAMP.shape]}</b><div class="small">ตั้งทิศภาพไว้เป็น${CAM_SHAPE[CAMP.shape]} ${camDims(CAMP.res).join(' × ')} ถือให้ตรงทิศ แล้วเปิดล็อกหมุนจอ</div></div>`:''}
     <div class="campv"><video id="campv" playsinline muted autoplay></video>${CAMP.stream?'':'<span>กด เริ่มส่งภาพ</span>'}
-      ${CAMP.full?`<div class="camfbar"><span class="pill ${{idle:'',wait:'warn',on:'ok',lost:'bad'}[CAMP.state]}">${{idle:'ยังไม่ได้ส่งภาพ',wait:isRoam(LOCK)?'รอห้องส่ง':'รอจุดจับเวลา',on:camOnTxt(),lost:'หลุด กำลังต่อใหม่…'}[CAMP.state]}</span>${CAMP.locked?'<span class="pill ok">🔒</span>':''}<span class="camfnet" id="camfnet">${esc(CAMP.net)}</span><button class="btn" data-act="camfull">ย่อ</button></div>`:''}</div>
+      ${CAMP.full?`<div class="camfbar"><span class="pill ${{idle:'',wait:'warn',on:'ok',lost:'bad'}[CAMP.state]}">${{idle:'ยังไม่ได้ส่งภาพ',wait:isRoam(LOCK)||isFieldCam(LOCK)?'รอห้องส่ง':'รอจุดจับเวลา',on:camOnTxt(),lost:'หลุด กำลังต่อใหม่…'}[CAMP.state]}</span>${CAMP.locked?'<span class="pill ok">🔒</span>':''}<span class="camfnet" id="camfnet">${esc(CAMP.net)}</span><button class="btn" data-act="camfull">ย่อ</button></div>`:''}</div>
     <div class="small" id="camnet">${esc(CAMP.net)}</div>
-    <div class="small muted" id="camgot">${CAMP.real?'ภาพที่ได้ '+esc(CAMP.real):(isRoam(LOCK)?'ภาพจะขึ้นที่ห้องส่ง ไม่ต้องโหลดแอป':'ภาพจะขึ้นที่จุดจับเวลาของสนามนี้ ไม่ต้องโหลดแอป')}</div>
+    <div class="small muted" id="camgot">${CAMP.real?'ภาพที่ได้ '+esc(CAMP.real):(isRoam(LOCK)||isFieldCam(LOCK)?'ภาพจะขึ้นที่ห้องส่ง ไม่ต้องโหลดแอป':'ภาพจะขึ้นที่จุดจับเวลาของสนามนี้ ไม่ต้องโหลดแอป')}</div>
     ${CAMP.tries.length?`<div class="small muted">ลองปรับกล้อง: ${CAMP.tries.map(esc).join(' · ')}</div>`:''}
     ${CAMP.err?`<div class="callout bad"><div><b>เปิดกล้องไม่ได้ (${esc(CAMP.err)})</b></div><ol style="margin:6px 0 0;padding-left:20px"><li>กดอนุญาตให้เว็บนี้ใช้กล้อง</li><li>iPhone: ตั้งค่า → Safari → กล้อง → อนุญาต</li><li>ปิดแอปอื่นที่ใช้กล้องอยู่ แล้วกดเริ่มใหม่</li></ol></div>`:''}
     ${CAMP.locked?`<div class="callout ok camlocked"><b>🔒 ล็อกกล้องอยู่</b><div class="small">หมุนเครื่องได้ ภาพไม่เปลี่ยน · กดค้าง 2 วิ เพื่อปลดล็อก</div></div><button class="btn big" data-act="camfull">⛶ เต็มจอ</button><button class="btn big" id="camunlock">กดค้างเพื่อปลดล็อก</button>`:`
@@ -1020,10 +1024,10 @@ function vCam(){
       <button class="btn" data-act="camflip">สลับกล้องหน้า/หลัง</button><button class="btn" data-act="camrot" data-d="l" title="หมุนภาพซ้าย 90°">⟲</button><button class="btn" data-act="camrot" data-d="r" title="หมุนภาพขวา 90°">⟳</button><button class="btn" data-act="camflipimg" title="กลับด้านภาพ">⇋</button><button class="btn" data-act="camfull">⛶ เต็มจอ</button></div>
     <button class="btn ${CAMP.stream?'':'pri'} big" data-act="camgo">${CAMP.stream?'■ หยุดส่งภาพ':'▶ เริ่มส่งภาพ'}</button>
     ${CAMP.stream?`<button class="btn big" data-act="camlock">🔒 ล็อกกล้อง</button>`:''}`}
-    <p class="small muted camtip" style="margin:0">ต่อ Wi‑Fi เดียวกับจุดจับเวลา · วางมือถือให้นิ่ง · เสียบชาร์จ · เปิดหน้านี้ค้างไว้</p></div>`;
+    <p class="small muted camtip" style="margin:0">ต่อ Wi‑Fi เดียวกับ${isFieldCam(LOCK)?'เครื่องไลฟ์':'จุดจับเวลา'} · วางมือถือให้นิ่ง · เสียบชาร์จ · เปิดหน้านี้ค้างไว้</p></div>`;
 }
 function camAfter(){const pv=$('#campv');if(pv){const r=+(CTRL[LOCK]?.turn?.rot??CAMP.rotSeen??0),fl=(CTRL[LOCK]?.turn?.flip??CAMP.flipSeen)==='on';pv.style.transform=`rotate(${r}deg)${fl?' scaleX(-1)':''}`}const v=$('#campv');if(v&&CAMP.stream&&v.srcObject!==CAMP.stream){v.srcObject=CAMP.stream;v.play().catch(()=>{})}}
-const camWait=()=>LOCK===LED?'รอเครื่อง LED':isRoam(LOCK)?'รอห้องส่ง':'รอจุดจับเวลาสนาม '+LOCK;
+const camWait=()=>LOCK===LED?'รอเครื่อง LED':isRoam(LOCK)||isFieldCam(LOCK)?'รอห้องส่ง':'รอจุดจับเวลาสนาม '+LOCK;
 // a walking phone the desk has not picked keeps sending, but small, and says so
 const camOnTxt=()=>isRoam(LOCK)&&CAMP.low?'ส่งภาพอยู่ · สำรอง':'● ส่งภาพอยู่';
 function camStatus(){const el=$('#camst');if(!el||CAMP.full)return render();const st={idle:['','ยังไม่ได้ส่งภาพ'],wait:['warn',camWait()],on:['ok',camOnTxt()],lost:['bad','หลุด กำลังต่อใหม่…']}[CAMP.state];el.className='pill '+st[0];el.textContent=st[1]}
@@ -1629,7 +1633,7 @@ const OA_BGM={'':'ไม่มีเพลง','pt_loop.wav':'สดใส ป�
 const OA_THEMES={sports:'ทีวีกีฬา',esports:'อีสปอร์ต',minimal:'มินิมอล',thaitv:'ทีวีไทย',arcade:'อาร์เคด',poster:'โปสเตอร์',blueprint:'บลูพรินต์',playful:'เด็กสนุก',cinema:'ภาพยนตร์',light:'สว่าง'};
 // the camera's corner in the cinema look: the company name in faint text, or the LIVE box it had before
 const OA_BUGS={text:'PT ROBOTICS จาง',live:'LIVE + ชื่อสนาม'};
-const OA_HELPER='http://127.0.0.1:8788';
+const OA_HELPER='http://127.0.0.1:8788',OA_FIELDLIVE='http://127.0.0.1:8789';
 // the walking camera (DJI Osmo Pocket 4P through the Mimo app) sends RTMP to MediaMTX on this computer
 // (rtmp://<this computer>:1935/live/osmo); OBS reads it back over RTSP, which carries the camera's H.265 picture well
 const OA_OSMO='PT Osmo',OA_OSMO_URL='rtsp://127.0.0.1:8554/live/osmo';
@@ -1811,10 +1815,46 @@ function oawWatch(){
 }
 const oawSave=()=>{const d={channels:OAW.chs};if(CLOUD)window.PT_BACKEND?.watchSend(d);else try{localStorage.setItem(WATCH_KEY,JSON.stringify(d))}catch(e){}};
 const oawBad=c=>!!c.url&&!watchYt(c.url);
+/* Field lives: the phone page leaves its request in the database, this page hands it to the sender on the live computer
+   and puts the answer back; the picture itself goes phone → that computer → YouTube and never through this page.
+   Only the desk opened on the live computer can reach the sender, so any other desk just sees the switches. */
+const OAF={s:null,un:null,at:0,busy:{}};
+const oafPost=(what,ch,q,body)=>fetch(OA_FIELDLIVE+'/'+what+'?ch='+ch+(q||''),{method:'POST',headers:{'Content-Type':'text/plain'},body:body||''});
+function oafListen(){
+  if(OAF.un)return;
+  OAF.un=FIELDCAMS.map(ch=>rtcWatch(ch,async d=>{
+    if(!OAF.s?.receiver||!d?.offer||!d.sid||d.asid===d.sid||OAF.busy[ch]===d.sid||Date.now()-(d.t||0)>120000)return;
+    OAF.busy[ch]=d.sid;
+    try{const r=await oafPost('offer',ch,'&sid='+encodeURIComponent(d.sid),d.offer);if(r.ok)rtcSend(ch,{answer:await r.text(),asid:d.sid})}catch(e){}
+    OAF.busy[ch]='';
+  }));
+}
+async function oafLook(){
+  // a computer without the sender is asked rarely
+  if(Date.now()-OAF.at<(OAF.s?2500:12000))return;OAF.at=Date.now();
+  const was=JSON.stringify(OAF.s);
+  try{OAF.s=await(await fetch(OA_FIELDLIVE+'/state',{cache:'no-store'})).json()}catch(e){OAF.s=null}
+  if(OAF.s){oafListen();
+    // the switch lives in the channel list; the sender follows it, also after either one is restarted
+    (OAW.chs||[]).forEach(c=>{const f=OAF.s.cams[c.id];if(f&&f.on!==c.on)oafPost('on',c.id,'&v='+(c.on?1:0)).catch(()=>{})})}
+  if(was!==JSON.stringify(OAF.s))oaDraw();
+}
+async function oafKey(el){
+  const ch=el.dataset.oafkey,v=el.value.trim();if(!v)return;el.value='';
+  let r=null;try{r=await oafPost('key',ch,'',v)}catch(e){}
+  toast(r?.ok?'เก็บคีย์ '+ch+' ไว้ในเครื่องนี้แล้ว':r?.status===400?'คีย์นี้ใช้ไม่ได้ ก๊อปใหม่จาก YouTube Studio':'เก็บคีย์ไม่ได้ ลองใหม่');
+  OAF.at=0;await oafLook();
+}
+const oafState=f=>f.out==='live'?['good','● กำลังส่ง YouTube']:f.out==='retry'?['bad','ส่งไม่ออก กำลังลองใหม่ · ตรวจคีย์']:f.out==='start'?['','กำลังต่อ YouTube…']:f.in?(f.key?['good','มือถือพร้อม']:['good','มือถือพร้อม · ใส่คีย์ก่อน']):['','รอมือถือ'];
+function oafRow(c){
+  const f=OAF.s?.cams[c.id];if(!f)return'';const [k,t]=oafState(f);
+  return`<div class="oafr"><span class="tagx ${k}" title="${esc(f.error)}">${t}</span><button class="btn sm" data-act="copylink" data-u="${esc(oaSite()+'#cam-'+c.id)}">ก๊อปลิงก์มือถือ</button><input type="password" data-oafkey="${c.id}" aria-label="คีย์สตรีม ${c.id}" placeholder="${f.key?'มีคีย์แล้ว ✓':'วางคีย์สตรีม'}" class="${f.key?'has':''}" autocomplete="off" spellcheck="false"></div>`;
+}
 function oaWatchPanel(){
   oawWatch();const link=new URL('watch.html'+(CLOUD?'':'?local'),location.href).href,n=(OAW.chs||[]).filter(c=>c.on).length;
   return`<div class="panel oawatch"><div class="oah"><i></i>VIEWERS · ช่องคนดู <span class="mono">${n}</span><button class="btn sm oawl" data-act="copylink" data-u="${esc(link)}">ก๊อปลิงก์คนดู</button></div>
-    ${OAW.chs?OAW.chs.map(c=>`<div class="oawr ${c.on?'on':''}" data-w="${c.id}"><b>${c.id==='main'?'หลัก':c.id}</b><label><span>${esc(c.name)} <small>${esc(c.sub)}</small></span><input type="url" data-oaw="${c.id}" value="${esc(c.url)}" placeholder="วางลิงก์ไลฟ์ YouTube" autocomplete="off" spellcheck="false"><em class="small" ${oawBad(c)?'':'hidden'}>ลิงก์นี้ใช้ไม่ได้ ใช้ลิงก์จากปุ่มแชร์ของไลฟ์</em></label><button class="btn" data-act="oawon" data-v="${c.id}" aria-pressed="${c.on}" ${watchYt(c.url)?'':'disabled'}>${c.on?'● เปิดอยู่':'เปิดช่อง'}</button></div>`).join(''):'<p class="small muted" style="margin:0">กำลังโหลด…</p>'}</div>`;
+    ${!OAF.s?'<p class="small muted oafno">ไลฟ์สนามจากมือถือ: ยังไม่ได้เปิดตัวส่งในเครื่องนี้ (open_Studio.cmd เปิดให้)</p>':OAF.s.receiver?'':'<p class="small oafno bad">ตัวรับภาพ MediaMTX ยังไม่เปิด (open_Studio.cmd เปิดให้)</p>'}
+    ${OAW.chs?OAW.chs.map(c=>`<div class="oawr ${c.on?'on':''}" data-w="${c.id}"><b>${c.id==='main'?'หลัก':c.id}</b><label><span>${esc(c.name)} <small>${esc(c.sub)}</small></span><input type="url" data-oaw="${c.id}" value="${esc(c.url)}" placeholder="วางลิงก์ไลฟ์ YouTube" autocomplete="off" spellcheck="false"><em class="small" ${oawBad(c)?'':'hidden'}>ลิงก์นี้ใช้ไม่ได้ ใช้ลิงก์จากปุ่มแชร์ของไลฟ์</em></label><button class="btn" data-act="oawon" data-v="${c.id}" aria-pressed="${c.on}" ${watchYt(c.url)?'':'disabled'}>${c.on?'● เปิดอยู่':'เปิดช่อง'}</button>${oafRow(c)}</div>`).join(''):'<p class="small muted" style="margin:0">กำลังโหลด…</p>'}</div>`;
 }
 // typing only touches its own row: drawing the desk again here would swallow the click that ends the typing
 const oawType=el=>{const c=OAW.chs.find(x=>x.id===el.dataset.oaw),r=el.closest('.oawr');c.url=el.value.trim();r.querySelector('em').hidden=!oawBad(c);r.querySelector('button').disabled=!watchYt(c.url)};
@@ -2171,7 +2211,7 @@ function oaClock(){
   const tick=()=>{oaTick();if(OA.phase==='hl')oaHlTick();if(OA.waitAt&&Date.now()>=OA.waitAt){const f=OA.waitFn;OA.waitAt=0;OA.waitFn=null;f?.()}
     if(OA.brk){const left=OA.brk.endsAt-Date.now(),el=document.getElementById('oabrk');if(el)el.textContent=fmtMs(Math.max(0,left)).split('.')[0];if(left<=0&&OA.brkAuto)oaBrkEnd(true)}
     if(Date.now()-(OA.statAt||0)>2000){OA.statAt=Date.now();obsStat()}
-    if(Date.now()-(OA.helpAt||0)>3000){OA.helpAt=Date.now();oaHelper().then(()=>{if(!OBS.ok)oaAlerts()})}
+    if(Date.now()-(OA.helpAt||0)>3000){OA.helpAt=Date.now();oaHelper().then(()=>{if(!OBS.ok)oaAlerts()});oafLook()}
     if(OA.brk&&((OA.brkShow==='bracket'&&Date.now()-OA.boardAt>10000)||(OA.brkShow==='live'&&Date.now()-OA.boardAt>3000)))oaBoard();
     if(OA.brk&&(OA.brkShow==='rank'||OA.brkShow==='broll')&&Date.now()-OA.boardAt>5000){OA.boardAt=Date.now();oaBoardSay()}
     if(OA.brkShow!=='bracket'&&OA.brkShow!=='live'&&Date.now()-(OA.advAt||0)>30000&&OA.list.some(x=>x.h2h&&x.matchId)){OA.advAt=Date.now();oaBoardFetch()}};
@@ -2955,7 +2995,7 @@ document.addEventListener('click',e=>{
       if(CLOUD){if(!window.PT_BACKEND){toast('ยังโหลดไม่เสร็จ รอสักครู่แล้วกดใหม่');return}b.disabled=true;
         window.PT_BACKEND.enter(v).then(ok=>{if(!ok)toast('รหัสไม่ถูกต้อง');render()}).catch(()=>{toast('เข้าไม่ได้ เช็กเน็ตแล้วกดใหม่');render()});return}
       if(v!==S.staffPin){toast('รหัสไม่ถูกต้อง');return}keepStaff();break}
-    case'oawon':{const c=OAW.chs.find(x=>x.id===b.dataset.v);if(!watchYt(c.url))return;c.on=!c.on;oawSave();render();return}
+    case'oawon':{const c=OAW.chs.find(x=>x.id===b.dataset.v);if(!watchYt(c.url))return;c.on=!c.on;OAF.at=0;oawSave();render();oafLook();return}
     case'copylink':navigator.clipboard?.writeText(b.dataset.u).then(()=>toast('คัดลอกลิงก์แล้ว')).catch(()=>toast('คัดลอกไม่ได้ในหน้าต่างนี้'));return;
     case'full':{const st=$('#stage');if(st.requestFullscreen)st.requestFullscreen().catch(()=>toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้'));else toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้');return}
     case'imp':{const mode=b.dataset.mode,lines=$('#imp').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let ok=0,bad=[];const add=[];
@@ -2976,6 +3016,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.dataset?.oaw){oawDone(el);return}
+  if(el.dataset?.oafkey){oafKey(el);return}
   if(el.id==='venue'){S.venue=el.value;toast('เปลี่ยนเป็น'+VENUES.find(v=>v[0]===el.value)[1]+(CLOUD?'':' (โหมดตัวอย่างใช้ข้อมูลชุดเดียวกัน)'));save();render();return}
   if(el.dataset?.ctrl){const [f,part,key]=el.dataset.ctrl.split('|'),v=el.value;if(!v)return;
     (f==='*'?fieldsSorted().map(c=>c.field):[f]).forEach(x=>ctrlSend(x,part,{[key]:v}));toast(f==='*'?'ใช้กับทุกสนามแล้ว':'ส่งคำสั่งแล้ว');render();return}
