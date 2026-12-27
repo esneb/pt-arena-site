@@ -1228,7 +1228,9 @@ async function fctOrder(d){
     if(c.op==='start'){if(!CAMP.stream)await camStart()}
     else if(c.op==='relink'){if(CAMP.stream)await camOffer();else await camStart()}
     else if(c.op==='reload'){sessionStorage.setItem(FCT_GO,'1');setTimeout(()=>location.reload(),600)}
-    else if(c.op==='res'){if(CAM_RES[c.v]){CAMP.res=+c.v;keep('ptarena:fieldres',String(CAMP.res));await camResize()}}
+    else if(c.op==='res'){if(CAM_RES[c.v]){CAMP.res=+c.v;keep('ptarena:fieldres',String(CAMP.res));const held=CAMP.locked;await camResize();
+      // the camera opened again: let light and colour settle, then hold them as before
+      if(held&&CAMP.stream){await new Promise(ok=>setTimeout(ok,2500));if(CAMP.stream)await camLock()}}}
     else if(c.op==='lock'){if(CAMP.stream)await(c.v?camLock():camUnlock())}
     else if(c.op==='auto')await camAuto();
     else if(c.op==='adj'){const a=CAMP.stream&&CAMP.adj[c.k],v=+c.v;if(a&&Number.isFinite(v)){await camAdj(c.k,Math.min(a.max,Math.max(a.min,v)));render()}else FCT.say='กล้องนี้ปรับค่านี้ไม่ได้'}
@@ -1990,7 +1992,7 @@ function fcWatch(ch,ctl){
     fcDraw();
   });
 }
-const FC_BUSY={start:'กำลังเริ่มกล้อง…',relink:'กำลังต่อใหม่…',reload:'กำลังรีเฟรช…'};
+const FC_BUSY={start:'กำลังเริ่มกล้อง…',relink:'กำลังต่อใหม่…',reload:'กำลังรีเฟรช…',res:'กำลังเปลี่ยนความชัด…'};
 function fcOrder(ch,op,more){
   if(!FC.ctl[ch])return;const at=Math.round(nowS()),c={id:at.toString(36)+Math.random().toString(36).slice(2,6),op,...more,at};
   FC.wait[ch]={id:c.id,op,at,c,n:0};rtcSend(FC.ctl[ch],{answer:JSON.stringify(c),asid:c.id});fcDraw();
@@ -2016,7 +2018,7 @@ function fcWrong(ch){
   }
   if(f.out==='retry')return['bad','YouTube ไม่รับภาพ','ตรวจคีย์สตรีม และดูว่าไลฟ์ใน YouTube Studio ยังไม่จบ'];
   if(fcBat(r))return fcBat(r);
-  if(r?.out&&r.out.mbps>0&&(r.out.mbps<1.2||Math.min(r.out.w,r.out.h)<480))return['warn','ภาพไม่ชัด เน็ตมือถือช้า','ย้ายมือถือเข้าใกล้ Wi‑Fi หรือลดเป็น 720p'];
+  if(r?.out&&r.out.mbps>0&&(r.out.mbps<1.2||Math.min(r.out.w,r.out.h)<480))return['warn','ภาพไม่ชัด เน็ตมือถือช้า',(r.res>720?'กด 720p ใต้ภาพ หรือ':'')+'ย้ายมือถือเข้าใกล้ Wi‑Fi'];
   return null;
 }
 const fcShown=()=>FIELDCAMS.filter(ch=>OAF.s?.cams[ch]&&(OAF.s.cams[ch].in||fcFresh(ch)||OAW.chs?.find(c=>c.id===ch)?.on));
@@ -2027,10 +2029,10 @@ function fcCard(ch){
   return`<div class="fcc" data-f="${ch}"><div class="fcv" data-fcv="${ch}"><span>${f.in?'กำลังเปิดภาพ':'ไม่มีภาพ'}</span></div>
     <div class="fct"><b>${ch} ${esc(name.name)}</b><span class="fcs ${f.in?k:''}">${w?FC_BUSY[w.op]||'กำลังสั่ง…':f.out==='retry'?'ส่งไม่ออก':t}</span></div>
     <p class="fcm ${bad?bad[0]:''}">${bad?`<b>${esc(bad[1])}</b> ${esc(bad[2])}`:esc(facts||(r?'พร้อม':''))}</p>
-    ${r?`<div class="fcb">${r.st==='idle'?b('start','เริ่มกล้อง','pri'):b('relink','ต่อใหม่')}<button class="btn" data-act="fc" data-f="${ch}" data-op="lock" aria-pressed="${!!r.lock}" ${dis}>${r.lock?'ปลดล็อก':'ล็อกแสงสี'}</button><button class="btn" data-act="fcopen" data-f="${ch}" aria-expanded="${!!open}">ปรับกล้อง</button></div>`
+    ${r?`<div class="fcb fcr" role="group" aria-label="ความชัด ${ch}">${Object.keys(CAM_RES).map(x=>`<button class="btn" data-act="fc" data-f="${ch}" data-op="res" data-v="${x}" aria-pressed="${+x===r.res}" ${dis}>${x}p</button>`).join('')}</div>
+    <div class="fcb">${r.st==='idle'?b('start','เริ่มกล้อง','pri'):b('relink','ต่อใหม่')}<button class="btn" data-act="fc" data-f="${ch}" data-op="lock" aria-pressed="${!!r.lock}" ${dis}>${r.lock?'ปลดล็อก':'ล็อกแสงสี'}</button><button class="btn" data-act="fcopen" data-f="${ch}" aria-expanded="${!!open}">ปรับกล้อง</button></div>`
       :f.in?'<p class="fcm">สั่งจากที่นี่ไม่ได้: ให้คนที่สนามรีเฟรชหน้ากล้อง 1 ครั้ง</p>':''}
-    ${open?`<div class="fca"><label><span>ความชัด</span><select data-fcres="${ch}" ${dis}>${Object.keys(CAM_RES).map(x=>`<option ${+x===r.res?'selected':''} value="${x}">${x}p</option>`).join('')}</select></label>
-      ${Object.entries(r.adj||{}).filter(([a,v])=>CAM_ADJ[a]&&Array.isArray(v)&&v.every(n=>typeof n==='number')).map(([a,v])=>`<label><span>${CAM_ADJ[a]} <i>${camAdjShow(v[3])}</i></span><input type="range" data-fcadj="${a}" data-f="${ch}" min="${v[0]}" max="${v[1]}" step="${v[2]}" value="${v[3]}"></label>`).join('')||'<p class="fcm">มือถือนี้ไม่ให้เว็บปรับซูมหรือแสง</p>'}
+    ${open?`<div class="fca">${Object.entries(r.adj||{}).filter(([a,v])=>CAM_ADJ[a]&&Array.isArray(v)&&v.every(n=>typeof n==='number')).map(([a,v])=>`<label><span>${CAM_ADJ[a]} <i>${camAdjShow(v[3])}</i></span><input type="range" data-fcadj="${a}" data-f="${ch}" min="${v[0]}" max="${v[1]}" step="${v[2]}" value="${v[3]}"></label>`).join('')||'<p class="fcm">มือถือนี้ไม่ให้เว็บปรับซูมหรือแสง</p>'}
       <div class="fcb">${Object.keys(r.adj||{}).some(a=>CAM_ADJ_MODE[a])?b('auto','แสงสีอัตโนมัติ'):''}${f.turn!=null?`<button class="btn" data-act="fcturn" data-f="${ch}" aria-pressed="${!!f.turn}">กลับหัวภาพ</button>`:''}${b('reload','รีเฟรชมือถือ')}</div></div>`:''}</div>`;
 }
 function fcInner(){
@@ -3221,7 +3223,8 @@ document.addEventListener('click',e=>{
       if(v!==S.staffPin){toast('รหัสไม่ถูกต้อง');return}keepStaff();break}
     case'fc':{const ch=b.dataset.f,op=b.dataset.op,r=fcFresh(ch);if(!r)return;
       if(op==='reload'&&!confirm(fcName(ch)+': รีเฟรชหน้ากล้องที่มือถือ?\nภาพจะหายราว 10 วิ'+(r.dev==='iPhone'?' และ iPhone อาจให้คนถือกดอนุญาตกล้องอีกครั้ง':'')))return;
-      fcOrder(ch,op,op==='lock'?{v:!r.lock}:{});return}
+      if(op==='res'&&(+b.dataset.v===r.res||OAF.s?.cams[ch]?.out==='live'&&!confirm(fcName(ch)+': เปลี่ยนเป็น '+b.dataset.v+'p?\nภาพในไลฟ์จะหายครู่หนึ่ง')))return;
+      fcOrder(ch,op,op==='lock'?{v:!r.lock}:op==='res'?{v:+b.dataset.v}:{});return}
     case'fcopen':FC.open[b.dataset.f]=!FC.open[b.dataset.f];fcDraw();return;
     case'fcturn':{const ch=b.dataset.f;FC.turn[ch]=!OAF.s?.cams[ch]?.turn;localStorage.setItem(FC_TURN,JSON.stringify(FC.turn));OAF.at=0;oafLook();return}
     case'fcmon':fcPick(b.dataset.v);return;
@@ -3249,7 +3252,6 @@ document.addEventListener('click',e=>{
   save();render();
 });
 document.addEventListener('change',e=>{
-  if(e.target.dataset?.fcres){const el=e.target;el.blur();fcOrder(el.dataset.fcres,'res',{v:+el.value});return}
   if(e.target.dataset?.fcadj){const el=e.target;el.blur();fcOrder(el.dataset.f,'adj',{k:el.dataset.fcadj,v:+el.value});return}
   const el=e.target;
   if(el.dataset?.oaw){oawDone(el);return}

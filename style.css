@@ -991,6 +991,8 @@ html:has(body.rxled),body.rxled{background:#000!important;cursor:none}
 .fcm.bad{color:#ffb4b4}.fcm.warn{color:#ffd58a}
 .fcb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .fcb .btn{flex:1 1 auto;min-height:44px;padding:0 10px;white-space:nowrap;justify-content:center}
+.fcr{gap:4px}
+.fcr .btn{flex-basis:0;font-variant-numeric:tabular-nums}
 .fca{display:grid;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--ra-line)}
 .fca label{display:grid;gap:4px;font-size:13px}
 .fca i{font-style:normal;color:#91c3ff}
