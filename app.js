@@ -1198,7 +1198,7 @@ async function camAuto(){
   if(!tr||!Object.keys(free).length)return;
   await tr.applyConstraints({advanced:[free]}).catch(()=>{});camRead();render();
 }
-/* A field phone answers to the desk: it says how it is doing and carries out orders, so nobody has to walk to the table.
+/* A field phone, and a walking one, answers to the desk: it says how it is doing and carries out orders, so nobody has to walk to the table.
    The two meet in a second note beside the camera's own one. Its name is the link's key backwards and it uses the same
    entries (offer = the phone's report, answer = the desk's order), so the database rules for camera links cover it. */
 const ctlCh=(ch,key)=>key?openCh(ch,[...key].reverse().join('')):ch+'_CTL';
@@ -1206,17 +1206,17 @@ const FCT={un:null,ch:'',k:'',at:0,say:'',busy:false},FCT_DID='ptarena:camdid',F
 // read once as the page opens: the page about to be refreshed must not use up its own note
 FCT.go=!!sessionStorage.getItem(FCT_GO);sessionStorage.removeItem(FCT_GO);
 function fctReport(){
-  return{st:CAMP.state,out:CAMP.state==='on'?CAMP.out||null:null,err:CAMP.err,res:CAMP.res,lock:CAMP.locked,hid:document.hidden,
+  return{st:CAMP.state,low:!!CAMP.low,out:CAMP.state==='on'?CAMP.out||null:null,err:CAMP.err,res:CAMP.res,lock:CAMP.locked,hid:document.hidden,
     bat:BATT?Math.round(BATT.level*100):null,chg:BATT?BATT.charging:null,dev:/iphone|ipad/i.test(navigator.userAgent)?'iPhone':/android/i.test(navigator.userAgent)?'Android':'',
     adj:CAMP.stream?Object.fromEntries(Object.entries(CAMP.adj).map(([k,a])=>[k,[a.min,a.max,a.step,a.val]])):{},did:keep(FCT_DID)||'',say:FCT.say,at:Math.round(nowS())};
 }
 function fctTick(force){
-  if(ROLE!=='cam'||!isFieldCam(LOCK)||!READY||needGate())return;
+  if(ROLE!=='cam'||!isFieldCam(LOCK)&&!isRoam(LOCK)||!READY||needGate())return;
   const ch=ctlCh(LOCK,camKeyed()?CAMKEY:'');
   if(ch!==FCT.ch){FCT.un?.();FCT.ch=ch;FCT.k='';FCT.un=rtcWatch(ch,fctOrder)||null;if(!FCT.un)FCT.ch=''}
   // the desk asked for a fresh page: the camera starts again by itself where the phone still allows it
   if(FCT.go&&(!CAMKEY||CAMKEYOK)){FCT.go=false;if(!CAMP.stream)camStart()}
-  const d=fctReport(),k=JSON.stringify([d.st,d.err,d.res,d.lock,d.hid,d.chg,d.bat==null?null:Math.floor(d.bat/10),d.adj,d.did,d.say,!!d.out]);
+  const d=fctReport(),k=JSON.stringify([d.st,d.low,d.err,d.res,d.lock,d.hid,d.chg,d.bat==null?null:Math.floor(d.bat/10),d.adj,d.did,d.say,!!d.out]);
   if(!force&&k===FCT.k&&Date.now()-FCT.at<30000)return;
   FCT.k=k;FCT.at=Date.now();rtcSend(ch,{offer:JSON.stringify(d),sid:'phone',t:Date.now()});
 }
@@ -1883,7 +1883,7 @@ function oaQueue(){
 }
 // walking phones: what the receiver page in OBS reports (live, shown), and the desk's pick
 const OAROAM={live:[],shown:'',pick:'',t:0,k:'',un:null};
-function oaRoamWatch(){if(OAROAM.un)return;OAROAM.un=rtcWatch(ROAMCTL,d=>{if(!d)return;Object.assign(OAROAM,{live:d.live??OAROAM.live,shown:d.shown??OAROAM.shown,pick:d.pick??OAROAM.pick,t:d.t??OAROAM.t});const k=JSON.stringify([OAROAM.live,OAROAM.shown,OAROAM.pick]);if(k!==OAROAM.k){OAROAM.k=k;oaDraw()}})||null}
+function oaRoamWatch(){if(OAROAM.un)return;ROAMS.forEach(c=>fcWatch(c,ctlCh(c,'')));OAROAM.un=rtcWatch(ROAMCTL,d=>{if(!d)return;Object.assign(OAROAM,{live:d.live??OAROAM.live,shown:d.shown??OAROAM.shown,pick:d.pick??OAROAM.pick,t:d.t??OAROAM.t});const k=JSON.stringify([OAROAM.live,OAROAM.shown,OAROAM.pick]);if(k!==OAROAM.k){OAROAM.k=k;oaDraw()}})||null}
 /* Viewers' channels: watch.html shows the ones switched on here. The whole list lives in one public document (app/watch);
    in sample mode it stays in this browser. The tables follow RoboArena's field list for the Northeastern event. */
 const WATCH_CHS=[{id:'main',name:'รายการหลัก',sub:'บรรยากาศภายในงาน'},{id:'T1',name:'KidsBiT',sub:'ประถม · มัธยม'},{id:'T2',name:'กู้ภัย',sub:'ประถม · มัธยม สนาม A'},
@@ -1922,7 +1922,8 @@ function oafListen(){
 }
 async function oafLook(){
   // a computer without the sender is asked rarely
-  if(Date.now()-OAF.at<(OAF.s?2500:12000))return;OAF.at=Date.now();
+  if(Date.now()-OAF.at<(OAF.s?2500:12000)){if(Object.keys(FC.wait).length)fcLook();return}
+  OAF.at=Date.now();
   const was=JSON.stringify(OAF.s);
   try{OAF.s=await(await fetch(OA_FIELDLIVE+'/state',{cache:'no-store'})).json();OAF.miss=0}
   catch(e){if(++OAF.miss>2||!OAF.s)OAF.s=null}   // one missed answer must not blank the previews
@@ -1975,6 +1976,7 @@ async function fcPick(v){
   const now=fcPicked(),next=has?now.filter(c=>c!==v):[...now,v];
   fcMonSet({show:['main',...FIELDCAMS].filter(c=>next.includes(c)).join(',')||'off'});
 }
+const fcName=ch=>isRoam(ch)?'กล้องเดิน '+roamNo(ch):ch;
 const fcFresh=ch=>{const r=FC.r[ch];return r&&nowS()-r.at<75000?r:null};
 function fcWatch(ch,ctl){
   rtcWatch(ctl,d=>{
@@ -1982,7 +1984,7 @@ function fcWatch(ch,ctl){
     let r=null;try{r=JSON.parse(d.offer||'')}catch(e){}
     if(!r||typeof r.at!=='number'||(FC.r[ch]&&FC.r[ch].at>r.at))return;
     FC.r[ch]=r;FC.ctl[ch]=ctl;
-    const w=FC.wait[ch];if(w&&r.did===w.id&&(w.op!=='reload'||r.at-w.at>1500)){delete FC.wait[ch];if(r.say)toast(ch+': '+r.say)}
+    const w=FC.wait[ch];if(w&&r.did===w.id&&(w.op!=='reload'||r.at-w.at>1500)){delete FC.wait[ch];if(r.say)toast(fcName(ch)+': '+r.say)}
     fcDraw();
   });
 }
@@ -1994,31 +1996,32 @@ function fcOrder(ch,op,more){
 // an order can be missed while the phone is writing its own report, so it is said again; the phone does each one once
 function fcLook(){
   Object.entries(FC.wait).forEach(([ch,w])=>{const age=nowS()-w.at;
-    if(age>(w.op==='reload'?30000:14000)){delete FC.wait[ch];toast(ch+': มือถือไม่ตอบ');return}
+    if(age>(w.op==='reload'?30000:14000)){delete FC.wait[ch];toast(fcName(ch)+': มือถือไม่ตอบ');return}
     if(age>4000*(w.n+1)&&w.op!=='reload'){w.n++;rtcSend(FC.ctl[ch],{answer:JSON.stringify(w.c),asid:w.c.id+'-'+w.n})}});
   fcDraw();oaAlerts();
 }
+// what a phone says is wrong with itself: down = why no picture comes, low = the battery; null = nothing
+const fcDown=r=>r.hid?['bad','มือถือสลับแอปหรือจอพัก','ให้คนถือเปิดหน้ากล้องกลับมา']:r.err?['bad','มือถือเปิดกล้องไม่ได้','ให้คนถือกดอนุญาตกล้อง']:r.st==='idle'?['bad','มือถือยังไม่ส่งภาพ','กด เริ่มกล้อง']:null;
+const fcBat=r=>r?.bat!=null&&r.bat<20&&!r.chg?['warn','แบตมือถือเหลือ '+(+r.bat)+'%','ให้คนถือเสียบชาร์จ']:null;
+const fcFacts=r=>[r?.out?`${+r.out.w}×${+r.out.h} · ${+r.out.fps} fps${r.out.mbps>0?` · ${(+r.out.mbps).toFixed(1)} Mbps`:''}`:'',r&&r.bat!=null?`แบต ${+r.bat}%${r.chg?' ชาร์จอยู่':''}`:''].filter(Boolean).join(' · ');
 // what is wrong with a field now and what to do, from the phone to YouTube; null = nothing
 function fcWrong(ch){
   const f=OAF.s?.cams[ch],r=fcFresh(ch);if(!f)return null;
   if(!OAF.s.receiver)return['bad','เครื่องเรา: ตัวรับภาพไม่ทำงาน','เปิด open_Studio.cmd'];
   if(!f.in){
     if(!r)return['bad','มือถือไม่ตอบ','เช็กที่สนาม: มือถือเปิดอยู่ หน้ากล้องเปิดค้าง ต่อ Wi‑Fi แล้ว'];
-    if(r.hid)return['bad','มือถือสลับแอปหรือจอพัก','ให้คนที่สนามเปิดหน้ากล้องกลับมา'];
-    if(r.err)return['bad','มือถือเปิดกล้องไม่ได้','ให้คนที่สนามกดอนุญาตกล้อง'];
-    if(r.st==='idle')return['bad','มือถือยังไม่ส่งภาพ','กด เริ่มกล้อง'];
-    return['bad','มือถือกำลังต่อเข้ามา','เกิน 15 วิ ให้กด ต่อใหม่'];
+    return fcDown(r)||['bad','มือถือกำลังต่อเข้ามา','เกิน 15 วิ ให้กด ต่อใหม่'];
   }
   if(f.out==='retry')return['bad','YouTube ไม่รับภาพ','ตรวจคีย์สตรีม และดูว่าไลฟ์ใน YouTube Studio ยังไม่จบ'];
-  if(r?.bat!=null&&r.bat<20&&!r.chg)return['warn','แบตมือถือเหลือ '+(+r.bat)+'%','ให้คนที่สนามเสียบชาร์จ'];
+  if(fcBat(r))return fcBat(r);
   if(r?.out&&r.out.mbps>0&&(r.out.mbps<1.2||Math.min(r.out.w,r.out.h)<480))return['warn','ภาพไม่ชัด เน็ตมือถือช้า','ย้ายมือถือเข้าใกล้ Wi‑Fi หรือลดเป็น 720p'];
   return null;
 }
 const fcShown=()=>FIELDCAMS.filter(ch=>OAF.s?.cams[ch]&&(OAF.s.cams[ch].in||fcFresh(ch)||OAW.chs?.find(c=>c.id===ch)?.on));
 function fcCard(ch){
-  const f=OAF.s.cams[ch],r=fcFresh(ch),w=FC.wait[ch],bad=fcWrong(ch),[k,t]=oafState(f),o=r?.out,open=FC.open[ch]&&r,dis=w?'disabled':'',name=WATCH_CHS.find(c=>c.id===ch);
+  const f=OAF.s.cams[ch],r=fcFresh(ch),w=FC.wait[ch],bad=fcWrong(ch),[k,t]=oafState(f),open=FC.open[ch]&&r,dis=w?'disabled':'',name=WATCH_CHS.find(c=>c.id===ch);
   const b=(op,txt,cls='')=>`<button class="btn ${cls}" data-act="fc" data-f="${ch}" data-op="${op}" ${dis}>${txt}</button>`;
-  const facts=[o?`${+o.w}×${+o.h} · ${+o.fps} fps${o.mbps>0?` · ${(+o.mbps).toFixed(1)} Mbps`:''}`:'',r&&r.bat!=null?`แบต ${+r.bat}%${r.chg?' ชาร์จอยู่':''}`:''].filter(Boolean).join(' · ');
+  const facts=fcFacts(r);
   return`<div class="fcc" data-f="${ch}"><div class="fcv" data-fcv="${ch}"><span>${f.in?'กำลังเปิดภาพ':'ไม่มีภาพ'}</span></div>
     <div class="fct"><b>${ch} ${esc(name.name)}</b><span class="fcs ${f.in?k:''}">${w?FC_BUSY[w.op]||'กำลังสั่ง…':f.out==='retry'?'ส่งไม่ออก':t}</span></div>
     <p class="fcm ${bad?bad[0]:''}">${bad?`<b>${esc(bad[1])}</b> ${esc(bad[2])}`:esc(facts||(r?'พร้อม':''))}</p>
@@ -2034,9 +2037,23 @@ function fcInner(){
     ${on.length?`<div class="fcg">${on.map(fcCard).join('')}</div>`:'<p class="small muted" style="margin:0">เปิดลิงก์มือถือของสนาม แล้วภาพจะขึ้นที่นี่</p>'}
     <div class="fcp"><b>จอโปรเจคเตอร์</b><button class="btn sm" data-act="fcmix" aria-pressed="${mix}" title="เลือกหลายจอมารวมกัน">${mix?'✓ ':''}รวมจอ</button>${p('main','หลัก')}${FIELDCAMS.filter(c=>on.includes(c)||m!=='all'&&sel.includes(c)).map(c=>p(c,c)).join('')}${p('all','ทุกสนาม')}${p('off','จอมืด')}<button class="btn sm pri" data-act="fcwin">เปิดหน้าจอ</button></div>`;
 }
+/* Walking cameras: how each phone is doing and its two buttons. A phone shows once it has reported, or while OBS has its
+   picture; one that went quiet while sending stays listed for ten minutes, so the desk sees which one dropped out. */
+const roOn=()=>Date.now()-OAROAM.t<75000,roLive=ch=>roOn()&&OAROAM.live.includes(ch);
+function roWrong(ch){
+  const r=fcFresh(ch);
+  if(!r)return roLive(ch)?null:['bad','มือถือไม่ตอบ','ให้คนถือเช็กเน็ต แล้วเปิดหน้ากล้องค้างไว้'];
+  if(r.st!=='on')return fcDown(r)||(roOn()?['bad','มือถือกำลังต่อเข้ามา','เกิน 15 วิ ให้กด ต่อใหม่']:['bad','OBS ยังไม่ได้เปิดกล้องเดิน','รีเฟรชแหล่งภาพกล้องเดินใน OBS']);
+  return fcBat(r)||(!r.low&&r.out?.mbps>0&&(r.out.mbps<1.2||Math.min(r.out.w,r.out.h)<480)?['warn','ภาพไม่ชัด เน็ตมือถือช้า','ให้คนถือเข้าใกล้ Wi‑Fi']:null);
+}
+const roSeen=ch=>roLive(ch)||fcFresh(ch)||FC.r[ch]&&FC.r[ch].st!=='idle'&&nowS()-FC.r[ch].at<600000;
+const roInner=()=>ROAMS.filter(roSeen).map(ch=>{
+  const r=fcFresh(ch),w=FC.wait[ch],bad=roWrong(ch),b=(op,t,c='')=>`<button class="btn ${c}" data-act="fc" data-f="${ch}" data-op="${op}" ${w?'disabled':''}>${t}</button>`;
+  return`<div class="ror" data-ro="${ch}"><b>${roamNo(ch)}</b><p class="fcm ${!w&&bad?bad[0]:''}">${w?FC_BUSY[w.op]:bad?`<b>${esc(bad[1])}</b> ${esc(bad[2])}`:esc(r?[r.low?'สำรอง':'',fcFacts(r)].filter(Boolean).join(' · ')||'ต่ออยู่':'ต่ออยู่ · ให้คนถือรีเฟรชหน้ากล้อง 1 ครั้ง ถึงจะสั่งจากที่นี่ได้')}</p>${r?`<div>${r.st==='idle'?b('start','เริ่มกล้อง','pri'):b('relink','ต่อใหม่')}${b('reload','รีเฟรช')}</div>`:''}</div>`}).join('');
+function roDraw(){const el=$('#oaro');if(!el)return;const h=roInner();if(h!==OAROAM.html){OAROAM.html=h;el.innerHTML=h}}
 const fcPanel=()=>OAF.s?`<div class="panel" id="fcpanel">${FC.html=fcInner()}</div>`:'';
 // redraws only this panel, and never under a finger on a slider
-function fcDraw(){const el=$('#fcpanel');if(!el||el.contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName))return;const h=fcInner();if(h===FC.html)return;FC.html=h;el.innerHTML=h;fcVideos()}
+function fcDraw(){roDraw();const el=$('#fcpanel');if(!el||el.contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName))return;const h=fcInner();if(h===FC.html)return;FC.html=h;el.innerHTML=h;fcVideos()}
 // the pictures outlive each redraw: the same video goes back into its place within the same turn, so it never blinks
 function fcVideos(){
   FIELDCAMS.forEach(ch=>{const slot=$(`[data-fcv="${ch}"]`),want=slot&&OAF.s?.cams[ch]?.in;let v=FC.v[ch];
@@ -2894,6 +2911,7 @@ function vOnair(){
           ${(()=>{oaRoamWatch();const up=Date.now()-OAROAM.t<75000,live=up?OAROAM.live:[],sel=up&&OAROAM.shown?OAROAM.shown:(OAROAM.pick||ROAM);
             return`<div class="oacamr"><span class="tagx ${live.length?'good':''}">PHONE</span><div>
               <div class="oaphs">${ROAMS.map((c,i)=>`<span class="oaphc"><button class="btn oaph ${live.includes(c)?'oaphon':''}" data-act="oaphone" data-v="${c}" aria-pressed="${sel===c}" title="${live.includes(c)?'ต่ออยู่ · กดเพื่อขึ้นจอ':'ยังไม่ได้ต่อ'}">📱 ${i+1}</button><button class="btn sm" data-act="copylink" data-u="${esc(oaSite()+'#cam-'+c)}">ก๊อปลิงก์</button></span>`).join('')}</div>
+              <div id="oaro">${OAROAM.html=roInner()}</div>
               <small class="muted">มือถือเครื่องละลิงก์ · ขอบเขียว = ต่ออยู่ · กดเลขเพื่อเลือกเครื่องขึ้นจอ · ลิงก์เครื่อง 1: <b class="mono">${esc(oaSite()+'#cam-'+ROAM)}</b></small></div></div>`})()}
         </div>
         ${fcPanel()}
@@ -3200,7 +3218,7 @@ document.addEventListener('click',e=>{
         window.PT_BACKEND.enter(v).then(ok=>{if(!ok)toast('รหัสไม่ถูกต้อง');render()}).catch(()=>{toast('เข้าไม่ได้ เช็กเน็ตแล้วกดใหม่');render()});return}
       if(v!==S.staffPin){toast('รหัสไม่ถูกต้อง');return}keepStaff();break}
     case'fc':{const ch=b.dataset.f,op=b.dataset.op,r=fcFresh(ch);if(!r)return;
-      if(op==='reload'&&!confirm(ch+': รีเฟรชหน้ากล้องที่มือถือ?\nภาพจะหายราว 10 วิ'+(r.dev==='iPhone'?' และ iPhone อาจให้คนที่สนามกดอนุญาตกล้องอีกครั้ง':'')))return;
+      if(op==='reload'&&!confirm(fcName(ch)+': รีเฟรชหน้ากล้องที่มือถือ?\nภาพจะหายราว 10 วิ'+(r.dev==='iPhone'?' และ iPhone อาจให้คนถือกดอนุญาตกล้องอีกครั้ง':'')))return;
       fcOrder(ch,op,op==='lock'?{v:!r.lock}:{});return}
     case'fcopen':FC.open[b.dataset.f]=!FC.open[b.dataset.f];fcDraw();return;
     case'fcturn':{const ch=b.dataset.f;FC.turn[ch]=!OAF.s?.cams[ch]?.turn;localStorage.setItem(FC_TURN,JSON.stringify(FC.turn));OAF.at=0;oafLook();return}
