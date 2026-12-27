@@ -35,7 +35,9 @@ figcaption{position:absolute;left:0;bottom:0;padding:.5vh 1.2vw;background:var(-
 <script src="screens.js"></script>
 <script>
 const SENDER='http://127.0.0.1:8789',WHEP='http://127.0.0.1:8889',KEY='ptarena:monitor';
-const NAMES={main:'รายการหลัก',T1:'KidsBiT',T2:'กู้ภัย A',T3:'ดิลิฟเวอร์ลี่',T4:'กู้ภัย B',T7:'ดิลิฟเวอร์ลี่ ม.ปลาย'},wall=document.getElementById('wall'),cells={};
+const NAMES={main:'รายการหลัก',T1:'KidsBiT',T2:'กู้ภัย A',T3:'ดิลิฟเวอร์ลี่',T4:'กู้ภัย B',T5:'ดิลิฟเวอร์ลี่ ม.ปลาย'},wall=document.getElementById('wall'),cells={};
+// the sender on this computer still calls field T5 by its first name, T7
+const named=({T7,...o})=>T7?{...o,T5:T7}:o;
 let cams={},now=[],hold=0;
 // where picture i of n goes
 function slot(i,n){
@@ -84,13 +86,13 @@ function draw(){
       const v=el.querySelector('video'),wait=el.querySelector('p'),say=(s,m)=>{el.classList.toggle('on',s==='on');wait.textContent=m||'รอภาพ '+(c==='main'?'หลัก':c);if(cells[c])settle()};v.muted=true;v.onloadeddata=()=>settle();
       // in the fields' own order, so the page reads in that order too
       const after=Object.keys(NAMES).slice(Object.keys(NAMES).indexOf(c)+1).map(x=>cells[x]?.el).find(Boolean);wall.insertBefore(el,after||null);
-      cells[c]={el,bye:0,stop:()=>{}};say('');cells[c].stop=c==='main'?mainCam(v,say):ptWhep(WHEP+'/cam-'+c+'/whep',v,s=>say(s));
+      cells[c]={el,bye:0,stop:()=>{}};say('');cells[c].stop=c==='main'?mainCam(v,say):ptWhep(WHEP+'/cam-'+(c==='T5'?'T7':c)+'/whep',v,s=>say(s));
     }
     cells[c].el.querySelector('video').classList.toggle('turn',!!cams[c]?.turn);
   });
   settle();
 }
-async function look(){try{cams=(await(await fetch(SENDER+'/state',{cache:'no-store'})).json()).cams}catch(e){}draw()}
+async function look(){try{cams=named((await(await fetch(SENDER+'/state',{cache:'no-store'})).json()).cams)}catch(e){}draw()}
 addEventListener('storage',e=>{if(e.key===KEY)draw()});addEventListener('hashchange',draw);
 const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
 addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)full()});addEventListener('dblclick',full);

@@ -102,8 +102,8 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');
 const ROAM='ROAM',ROAMS=[ROAM,'ROAM2','ROAM3','ROAM4'],ROAMCTL='ROAMCTL',isRoam=l=>ROAMS.includes(l),roamNo=l=>ROAMS.indexOf(l)+1;
 // LED: what OBS shows, sent straight to the laptop that drives the hall's LED wall (#cam-LED sends, #rx-LED shows; live.html opens them)
 const LED='LED';
-// #cam-T1 .. #cam-T7: one phone per field, sent by the live computer to that field's own YouTube live (tools/helper-rs field_live)
-const FIELDCAMS=['T1','T2','T3','T4','T7'],isFieldCam=l=>FIELDCAMS.includes(l);
+// #cam-T1 .. #cam-T5: one phone per field, sent by the live computer to that field's own YouTube live (tools/helper-rs field_live)
+const FIELDCAMS=['T1','T2','T3','T4','T5'],isFieldCam=l=>FIELDCAMS.includes(l);
 const ROLE_TABS={rx:['rx'],view:['team','board','field','live'],judge:['judge','board'],timer:['timer'],cam:['cam'],screen:['screen'],mc:['mc','board'],staff:['onair']};
 const STAFF_KEY='ptarena:staffcode',MYTEAM_KEY='ptarena:myteam',FIELD_KEY='ptarena:field';
 const rememberField=()=>{if(ROLE==='judge')try{localStorage.setItem(FIELD_KEY,S.ui.field)}catch(e){}};
@@ -1887,7 +1887,7 @@ function oaRoamWatch(){if(OAROAM.un)return;ROAMS.forEach(c=>fcWatch(c,ctlCh(c,''
 /* Viewers' channels: watch.html shows the ones switched on here. The whole list lives in one public document (app/watch);
    in sample mode it stays in this browser. The tables follow RoboArena's field list for the Northeastern event. */
 const WATCH_CHS=[{id:'main',name:'รายการหลัก',sub:'บรรยากาศภายในงาน'},{id:'T1',name:'KidsBiT',sub:'ประถม · มัธยม'},{id:'T2',name:'กู้ภัย',sub:'ประถม · มัธยม สนาม A'},
-  {id:'T3',name:'ดิลิฟเวอร์ลี่',sub:'ประถม · มัธยมต้น'},{id:'T4',name:'กู้ภัย',sub:'มัธยม สนาม B'},{id:'T7',name:'ดิลิฟเวอร์ลี่',sub:'มัธยมปลาย'}];
+  {id:'T3',name:'ดิลิฟเวอร์ลี่',sub:'ประถม · มัธยมต้น'},{id:'T4',name:'กู้ภัย',sub:'มัธยม สนาม B'},{id:'T5',name:'ดิลิฟเวอร์ลี่',sub:'มัธยมปลาย'}];
 const WATCH_KEY='ptarena:watch',watchYt=u=>(/^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|embed\/)|studio\.youtube\.com\/video\/|youtu\.be\/)([\w-]{11})(?![\w-])/.exec(u||'')||[])[1];
 const OAW={chs:null,past:[],un:null};
 const oawTake=d=>{const past=Array.isArray(d?.past)?d.past:[],moved=JSON.stringify(past)!==JSON.stringify(OAW.past);OAW.past=past;const next=WATCH_CHS.map(c=>{const o=d?.channels?.find(x=>x.id===c.id);return{...c,url:o?.url||'',on:!!o?.on}});
@@ -1907,7 +1907,9 @@ const oawBad=c=>!!c.url&&!watchYt(c.url);
    and puts the answer back; the picture itself goes phone → that computer → YouTube and never through this page.
    Only the desk opened on the live computer can reach the sender, so any other desk just sees the switches. */
 const OAF={miss:0,s:null,un:null,at:0,busy:{},keys:null,asking:false};
-const oafPost=(what,ch,q,body)=>fetch(OA_FIELDLIVE+'/'+what+'?ch='+ch+(q||''),{method:'POST',headers:{'Content-Type':'text/plain'},body:body||''});
+// the sender on the live computer still calls field T5 by its first name, T7
+const oafCh=ch=>ch==='T5'?'T7':ch;
+const oafPost=(what,ch,q,body)=>fetch(OA_FIELDLIVE+'/'+what+'?ch='+oafCh(ch)+(q||''),{method:'POST',headers:{'Content-Type':'text/plain'},body:body||''});
 function oafListen(){
   // a field's phone can come in two ways: the link with a key, or the plain link with the staff code
   const on=(ch,at,ctl)=>{fcWatch(ch,ctl);return rtcWatch(at,async d=>{
@@ -1925,7 +1927,7 @@ async function oafLook(){
   if(Date.now()-OAF.at<(OAF.s?2500:12000)){if(Object.keys(FC.wait).length)fcLook();return}
   OAF.at=Date.now();
   const was=JSON.stringify(OAF.s);
-  try{OAF.s=await(await fetch(OA_FIELDLIVE+'/state',{cache:'no-store'})).json();OAF.miss=0}
+  try{const s=await(await fetch(OA_FIELDLIVE+'/state',{cache:'no-store'})).json();s.cams=Object.fromEntries(FIELDCAMS.filter(c=>s.cams[oafCh(c)]).map(c=>[c,s.cams[oafCh(c)]]));OAF.s=s;OAF.miss=0}
   catch(e){if(++OAF.miss>2||!OAF.s)OAF.s=null}   // one missed answer must not blank the previews
   if(OAF.s){oafListen();
     // the switch lives in the channel list; the sender follows it, also after either one is restarted
@@ -2058,7 +2060,7 @@ function fcDraw(){roDraw();const el=$('#fcpanel');if(!el||el.contains(document.a
 function fcVideos(){
   FIELDCAMS.forEach(ch=>{const slot=$(`[data-fcv="${ch}"]`),want=slot&&OAF.s?.cams[ch]?.in;let v=FC.v[ch];
     if(!want){if(v){v.stop();v.el.remove();delete FC.v[ch]}return}
-    if(!v){const el=document.createElement('video');el.muted=true;el.playsInline=true;el.autoplay=true;v=FC.v[ch]={el,stop:ptWhep(OA_WHEP+'/cam-'+ch+'/whep',el,s=>el.classList.toggle('on',s==='on'))}}
+    if(!v){const el=document.createElement('video');el.muted=true;el.playsInline=true;el.autoplay=true;v=FC.v[ch]={el,stop:ptWhep(OA_WHEP+'/cam-'+oafCh(ch)+'/whep',el,s=>el.classList.toggle('on',s==='on'))}}
     v.el.classList.toggle('turn',!!OAF.s.cams[ch].turn);if(v.el.parentNode!==slot){slot.append(v.el);v.el.play().catch(()=>{})}});
 }
 function fcAlerts(add){
