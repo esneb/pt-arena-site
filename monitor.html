@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>จอสนาม · PT Arena</title>
 <style>
-/* The hall projector: the field phones' pictures and nothing else. The desk picks what it shows (localStorage, same
-   browser); monitor.html#T1 or #all fixes it, for OBS. Runs on the live computer, where the pictures arrive. */
+/* The hall projector: the main show (OBS virtual camera) and the field phones, nothing else. The desk picks what it
+   shows (localStorage, same browser); monitor.html#T1, #main,T1 or #all fixes it, for OBS. Runs on the live computer,
+   where the pictures arrive. */
 @font-face{font-family:Prompt;src:url(font/Prompt-SemiBold.ttf);font-weight:600}
 :root{--bg:#03060d;--ink:#f1f7ff;--dim:#a9bde3;--plate:rgba(3,6,13,.78)}
 *{box-sizing:border-box}
@@ -16,7 +17,7 @@ body.full{cursor:none}
 .c{position:relative;width:100vw;height:100vh;margin:0;overflow:hidden}
 .n2 .c{width:50vw;height:28.125vw}
 .n3 .c,.n4 .c{width:50vw;height:50vh}
-.n5 .c{width:33.33vw;height:50vh}
+.n5 .c,.n6 .c{width:33.33vw;height:50vh}
 video{display:block;width:100%;height:100%;object-fit:contain}
 video.turn{rotate:180deg}
 figcaption{position:absolute;left:0;bottom:0;padding:.5vh 1.2vw;background:var(--plate);font-size:clamp(14px,1.5vw,30px)}
@@ -33,20 +34,38 @@ figcaption{position:absolute;left:0;bottom:0;padding:.5vh 1.2vw;background:var(-
 <script src="whep.js"></script>
 <script>
 const SENDER='http://127.0.0.1:8789',WHEP='http://127.0.0.1:8889',KEY='ptarena:monitor';
-const NAMES={T1:'KidsBiT',T2:'กู้ภัย A',T3:'ดิลิฟเวอร์ลี่',T4:'กู้ภัย B',T7:'ดิลิฟเวอร์ลี่ ม.ปลาย'},wall=document.getElementById('wall'),cells={};
+const NAMES={main:'รายการหลัก',T1:'KidsBiT',T2:'กู้ภัย A',T3:'ดิลิฟเวอร์ลี่',T4:'กู้ภัย B',T7:'ดิลิฟเวอร์ลี่ ม.ปลาย'},wall=document.getElementById('wall'),cells={};
 let cams={};
-const pick=()=>{const h=location.hash.slice(1);if(h==='all'||NAMES[h])return h;try{return JSON.parse(localStorage.getItem(KEY)).show}catch(e){return'all'}};
+const saved=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
+// the main show, tried again every 3 s until OBS's virtual camera gives a picture
+function mainCam(v,say){
+  let st=null,over=false,t=0;
+  const lost=m=>{st?.getTracks().forEach(k=>k.stop());st=null;if(over)return;say('off',m);t=setTimeout(go,3000)};
+  async function go(){
+    const find=async()=>(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    try{
+      let l=await find();if(!l.some(d=>d.label)){(await navigator.mediaDevices.getUserMedia({video:true})).getTracks().forEach(k=>k.stop());l=await find()}
+      const d=l.find(x=>/obs/i.test(x.label));if(!d)return lost('ไม่เจอกล้องเสมือนของ OBS');
+      st=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:d.deviceId},width:{ideal:1920},height:{ideal:1080}},audio:false});
+      if(over)return st.getTracks().forEach(k=>k.stop());
+      st.getVideoTracks()[0].onended=()=>lost('');v.srcObject=st;v.play().catch(()=>{});say('on');
+    }catch(e){lost(e.name==='NotAllowedError'?'ยังไม่ได้อนุญาตกล้อง':e.name==='NotReadableError'?'เริ่มกล้องเสมือนใน OBS':'')}
+  }
+  go();return()=>{over=true;clearTimeout(t);st?.getTracks().forEach(k=>k.stop())};
+}
+// all, off, or screens joined by commas: T1 or main,T1,T3
+const pick=()=>{const h=location.hash.slice(1);return h==='all'||h.split(',').some(c=>NAMES[c])?h:saved().show||'all'};
 function draw(){
-  const p=pick(),want=p==='off'?[]:NAMES[p]?[p]:Object.keys(NAMES).filter(c=>cams[c]?.in);
+  const p=pick(),want=Object.keys(NAMES).filter(c=>p==='all'?c==='main'?saved().main:cams[c]?.in:p.split(',').includes(c));
   Object.keys(cells).filter(c=>!want.includes(c)).forEach(c=>{cells[c].stop();cells[c].el.remove();delete cells[c]});
   want.forEach(c=>{
     if(!cells[c]){
       const el=document.createElement('figure');el.className='c';
-      el.innerHTML='<video muted playsinline autoplay></video><p>รอภาพ '+c+'</p><figcaption>'+c+' · '+NAMES[c]+'</figcaption>';
-      const v=el.querySelector('video');v.muted=true;
+      el.innerHTML='<video muted playsinline autoplay></video><p></p><figcaption>'+(c==='main'?'':c+' · ')+NAMES[c]+'</figcaption>';
+      const v=el.querySelector('video'),wait=el.querySelector('p'),say=(s,m)=>{el.classList.toggle('on',s==='on');wait.textContent=m||'รอภาพ '+(c==='main'?'หลัก':c)};v.muted=true;say('');
       // appending in the fields' own order keeps every picture in its place when another one comes or goes
       const after=Object.keys(NAMES).slice(Object.keys(NAMES).indexOf(c)+1).map(x=>cells[x]?.el).find(Boolean);wall.insertBefore(el,after||null);
-      cells[c]={el,stop:ptWhep(WHEP+'/cam-'+c+'/whep',v,s=>el.classList.toggle('on',s==='on'))};
+      cells[c]={el,stop:c==='main'?mainCam(v,say):ptWhep(WHEP+'/cam-'+c+'/whep',v,s=>say(s))};
     }
     cells[c].el.querySelector('video').classList.toggle('turn',!!cams[c]?.turn);
   });

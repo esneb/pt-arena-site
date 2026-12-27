@@ -1949,7 +1949,32 @@ function oafRow(c){
    the live computer has them. FC.r = each phone's last report, FC.wait = an order the phone has not confirmed yet. */
 const FC_TURN='ptarena:fieldturn',MON_KEY='ptarena:monitor';
 const FC={r:{},ctl:{},wait:{},open:{},bad:{},v:{},html:'',turn:(()=>{try{return JSON.parse(localStorage.getItem(FC_TURN))||{}}catch(e){return{}}})()};
-const fcMon=()=>{try{return JSON.parse(localStorage.getItem(MON_KEY)).show}catch(e){return'all'}};
+const fcMonAll=()=>{try{return JSON.parse(localStorage.getItem(MON_KEY))||{}}catch(e){return{}}},fcMon=()=>fcMonAll().show||'all';
+const fcMonSet=o=>{const a=fcMonAll(),b={...a,...o};if(JSON.stringify(a)!==JSON.stringify(b))localStorage.setItem(MON_KEY,JSON.stringify(b));fcDraw()};
+// The main show reaches the projector page through OBS's virtual camera. "main" says it is running, so that page can
+// put it beside the fields; without a link to OBS the desk only knows that somebody asked for it.
+async function fcMainOn(){
+  const cams=async()=>(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+  try{
+    // names stay hidden until this site may use cameras; asked here, so the question never lands on the projector
+    if(!(await cams()).some(d=>d.label))(await navigator.mediaDevices.getUserMedia({video:true})).getTracks().forEach(t=>t.stop());
+    if(!(await cams()).some(d=>/obs/i.test(d.label))){toast('ไม่เจอกล้องเสมือนของ OBS · ปิดเบราว์เซอร์แล้วเปิดใหม่');return false}
+  }catch(e){toast('กดอนุญาตกล้องให้เว็บนี้ แล้วกด หลัก อีกครั้ง');return false}
+  if(!OBS.ok)toast('กด เริ่มกล้องเสมือน ใน OBS ด้วย');
+  else try{if(!(await OBS.req('GetVirtualCamStatus')).outputActive)await OBS.req('StartVirtualCam')}catch(e){toast('กด เริ่มกล้องเสมือน ใน OBS')}
+  fcMonSet({main:true});return true;
+}
+// "show" is all, off, or the chosen screens joined by commas. With "mix" on, a press adds a screen or takes it away;
+// with it off, a press switches the projector to that screen alone
+const fcPicked=()=>{const m=fcMon();return m==='off'?[]:m==='all'?[...(fcMonAll().main?['main']:[]),...FIELDCAMS.filter(c=>OAF.s?.cams[c]?.in)]:m.split(',')};
+async function fcPick(v){
+  if(v==='all'||v==='off')return fcMonSet({show:v});
+  const mix=()=>!!fcMonAll().mix,has=mix()&&fcPicked().includes(v);
+  if(v==='main'&&!has&&!await fcMainOn())return;
+  if(!mix())return fcMonSet({show:v});
+  const now=fcPicked(),next=has?now.filter(c=>c!==v):[...now,v];
+  fcMonSet({show:['main',...FIELDCAMS].filter(c=>next.includes(c)).join(',')||'off'});
+}
 const fcFresh=ch=>{const r=FC.r[ch];return r&&nowS()-r.at<75000?r:null};
 function fcWatch(ch,ctl){
   rtcWatch(ctl,d=>{
@@ -2004,10 +2029,10 @@ function fcCard(ch){
       <div class="fcb">${Object.keys(r.adj||{}).some(a=>CAM_ADJ_MODE[a])?b('auto','แสงสีอัตโนมัติ'):''}${f.turn!=null?`<button class="btn" data-act="fcturn" data-f="${ch}" aria-pressed="${!!f.turn}">กลับหัวภาพ</button>`:''}${b('reload','รีเฟรชมือถือ')}</div></div>`:''}</div>`;
 }
 function fcInner(){
-  const on=fcShown(),m=fcMon(),p=(v,t)=>`<button class="btn sm" data-act="fcmon" data-v="${v}" aria-pressed="${m===v}">${t}</button>`;
+  const on=fcShown(),m=fcMon(),mix=!!fcMonAll().mix,sel=fcPicked(),p=(v,t)=>`<button class="btn sm" data-act="fcmon" data-v="${v}" aria-pressed="${m===v||sel.includes(v)&&(mix||m!=='all')}">${t}</button>`;
   return`<div class="oah"><i></i>FIELD CAMS · กล้องสนาม <span class="mono">${on.filter(c=>OAF.s.cams[c].in).length}</span></div>
     ${on.length?`<div class="fcg">${on.map(fcCard).join('')}</div>`:'<p class="small muted" style="margin:0">เปิดลิงก์มือถือของสนาม แล้วภาพจะขึ้นที่นี่</p>'}
-    <div class="fcp"><b>จอโปรเจคเตอร์</b>${on.map(c=>p(c,c)).join('')}${p('all','ทุกสนาม')}${p('off','จอมืด')}<button class="btn sm pri" data-act="fcwin">เปิดหน้าจอ</button></div>`;
+    <div class="fcp"><b>จอโปรเจคเตอร์</b><button class="btn sm" data-act="fcmix" aria-pressed="${mix}" title="เลือกหลายจอมารวมกัน">${mix?'✓ ':''}รวมจอ</button>${p('main','หลัก')}${FIELDCAMS.filter(c=>on.includes(c)||m!=='all'&&sel.includes(c)).map(c=>p(c,c)).join('')}${p('all','ทุกสนาม')}${p('off','จอมืด')}<button class="btn sm pri" data-act="fcwin">เปิดหน้าจอ</button></div>`;
 }
 const fcPanel=()=>OAF.s?`<div class="panel" id="fcpanel">${FC.html=fcInner()}</div>`:'';
 // redraws only this panel, and never under a finger on a slider
@@ -2069,6 +2094,7 @@ async function obsReady(){
   try{OA.scene=(await OBS.req('GetSceneList')).currentProgramSceneName}catch(e){}
   // a scene change missed while the link was down still releases the queue
   if(OA.scene===OA_SCENE)oaBackOnAir();
+  OBS.req('GetVirtualCamStatus').then(v=>fcMonSet({main:!!v.outputActive})).catch(()=>{});
   oaSay();oaFieldPick();obsStat();oaFmtBack();oaDraw()}
 // straight to the field page, not through OBS.say: a pick during a break still has to land
 const oaFieldPick=()=>OBS.req('BroadcastCustomEvent',{eventData:{pt:'field',k:'pick',...OA.field}}).catch(()=>{});
@@ -2081,6 +2107,7 @@ function obsEvent(t,d){
   // the field page reports what it shows; a page that came up without the desk's pick (OBS restarted) gets it again
   else if(t==='CustomEvent'&&d.pt==='field'&&d.k==='list'){OA.fl=d;const f=OA.field;
     if(f.layout!==d.layout||f.main&&f.main!==d.main&&(d.stations||[]).some(x=>x.id===f.main))oaFieldPick();oaDraw()}
+  else if(t==='VirtualcamStateChanged')fcMonSet({main:!!d.outputActive});
   else if(t==='StreamStateChanged'||t==='RecordStateChanged')obsStat();
 }
 // the walking camera goes on air: a clip that is running waits where it is, and nothing new starts
@@ -3177,7 +3204,8 @@ document.addEventListener('click',e=>{
       fcOrder(ch,op,op==='lock'?{v:!r.lock}:{});return}
     case'fcopen':FC.open[b.dataset.f]=!FC.open[b.dataset.f];fcDraw();return;
     case'fcturn':{const ch=b.dataset.f;FC.turn[ch]=!OAF.s?.cams[ch]?.turn;localStorage.setItem(FC_TURN,JSON.stringify(FC.turn));OAF.at=0;oafLook();return}
-    case'fcmon':localStorage.setItem(MON_KEY,JSON.stringify({show:b.dataset.v}));fcDraw();return;
+    case'fcmon':fcPick(b.dataset.v);return;
+    case'fcmix':fcMonSet({mix:!fcMonAll().mix});return;
     case'fcwin':window.open('monitor.html','ptmonitor','popup,width=1280,height=720');return;
     case'oawdrop':{const p=OAW.past.find(x=>x.yt===b.dataset.v);if(!p)return;
       if(OAW.chs.some(c=>c.on&&watchYt(c.url)===p.yt)){toast('ช่องนี้ยังเปิดอยู่ ปิดช่องก่อน');return}
