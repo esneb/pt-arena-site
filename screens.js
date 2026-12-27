@@ -4,7 +4,7 @@
    the window itself, which is why the list lives there and not in the desk.
    Chrome and Edge only, after the user allows it once; elsewhere the page keeps its F key. */
 (() => {
-  const CH = typeof BroadcastChannel === 'function' ? new BroadcastChannel('pt-screens') : null;
+  const CH = typeof BroadcastChannel === 'function' ? new BroadcastChannel('pt-screens-2') : null;
   const can = 'getScreenDetails' in window, mine = /^ptw-/.test(window.name);
   let det = null, box = null, redraw = null, went = 0;
   const ask = async () => {
@@ -89,10 +89,10 @@
       document.addEventListener('fullscreenchange', () => {
         if (!document.fullscreenElement) return mine ? list() : peek();
         shut(); go.hidden = true;
-        // the page this one replaces on that display closes once this one is up
+        // an older copy of this same page on that display closes once this one is up; other pages stay open underneath
         setTimeout(() => CH?.postMessage({ from: window.name || '-', kind, at: [screen.availLeft, screen.availTop] }), 600);
       });
-      if (CH) CH.onmessage = ({ data: d }) => { if (mine && d?.at && d.from !== window.name && document.fullscreenElement && (d.kind === kind && one || d.at[0] === screen.availLeft && d.at[1] === screen.availTop)) window.close(); };
+      if (CH) CH.onmessage = ({ data: d }) => { if (mine && d?.at && d.from !== window.name && document.fullscreenElement && d.kind === kind && (one || d.at[0] === screen.availLeft && d.at[1] === screen.availTop)) window.close(); };
       if (isFull()) return;
       mine ? list() : peek();
     }
