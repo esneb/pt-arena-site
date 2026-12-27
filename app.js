@@ -1009,13 +1009,13 @@ async function rxAnswer(ch,d){
 const CAM_RES={480:[854,480,4000000],720:[1280,720,10000000],1080:[1920,1080,16000000]};
 const camCap=()=>(isFieldCam(LOCK)?{480:1500000,720:4000000,1080:6500000}[CAMP.res]:CAM_RES[CAMP.res][2])*(CAMP.fps>30?1.5:1);
 const CAM_SHAPE={land:'แนวนอน',port:'แนวตั้ง',auto:'ตามการหมุนเครื่อง'};
-const CAMP={asks:0,mic:null,full:false,shape:CAM_SHAPE[keep('ptarena:camshape')]?keep('ptarena:camshape'):'land',locked:false,mode:keep('ptarena:cammode')==='sharp'?'sharp':'smooth',net:'',wide:keep('ptarena:camwide')==='on',can4k:false,res:CAM_RES[keep('ptarena:camres')]?+keep('ptarena:camres'):1080,stream:null,pc:null,sid:'',state:'idle',fps:keep('ptarena:camwide')==='on'?30:60,facing:'environment',dev:'',devs:[],adj:{},real:'',tries:[],wake:null,un:null,err:''};
+const CAMP={asks:0,mic:null,full:false,shape:CAM_SHAPE[keep('ptarena:camshape')]?keep('ptarena:camshape'):'land',locked:false,mode:keep('ptarena:camkeep')==='sharp'?'sharp':'smooth',net:'',wide:keep('ptarena:camwide')==='on',can4k:false,res:CAM_RES[keep('ptarena:camres')]?+keep('ptarena:camres'):1080,stream:null,pc:null,sid:'',state:'idle',fps:keep('ptarena:camwide')==='on'?30:60,facing:'environment',dev:'',devs:[],adj:{},real:'',tries:[],wake:null,un:null,err:''};
 // the sending side for the LED wall: a computer with OBS, so none of the phone's knobs
 const ledCam=async()=>{const find=async()=>(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind==='videoinput'&&/obs/i.test(d.label));
   let d=await find();if(!d){(await navigator.mediaDevices.getUserMedia({video:true})).getTracks().forEach(t=>t.stop());d=await find()}
   if(!d)throw Object.assign(new Error(),{name:'noobs'});return d.deviceId};
 function vLedCam(){
-  if(!CAMP.led){CAMP.led=true;Object.assign(CAMP,{res:1080,fps:30,shape:'land',mode:'sharp'})}
+  if(!CAMP.led){CAMP.led=true;Object.assign(CAMP,{res:1080,fps:30,shape:'land'})}
   const st={idle:['','ยังไม่ได้ส่งภาพ'],wait:['warn',camWait()],on:['ok',camOnTxt()],lost:['bad','หลุด กำลังต่อใหม่…']}[CAMP.state];
   return`<div class="campg">
     <div class="row between"><b>ส่งภาพ OBS ขึ้นจอ LED</b><span class="pill ${st[0]}" id="camst">${st[1]}</span></div>
@@ -1028,7 +1028,7 @@ function vLedCam(){
 function vCam(){
   if(LOCK===LED)return vLedCam();
   // the size must not change on the way: the picture goes on to YouTube untouched. 1080p unless this phone chose another
-  if(isFieldCam(LOCK)&&!CAMP.field){CAMP.field=true;Object.assign(CAMP,{res:+keep('ptarena:fieldres')||1080,fps:30,shape:'land',mode:'sharp'})}
+  if(isFieldCam(LOCK)&&!CAMP.field){CAMP.field=true;Object.assign(CAMP,{res:+keep('ptarena:fieldres')||1080,fps:30,shape:'land'})}
   const st={idle:['','ยังไม่ได้ส่งภาพ'],wait:['warn',camWait()],on:['ok',camOnTxt()],lost:['bad','หลุด กำลังต่อใหม่…']}[CAMP.state];
   return`<div class="campg">
     <div class="row between"><b>${isRoam(LOCK)?'กล้องเดิน '+roamNo(LOCK)+' · ห้องส่ง':isFieldCam(LOCK)?'ไลฟ์ '+LOCK+' · '+esc(WATCH_CHS.find(c=>c.id===LOCK).name):'กล้อง · สนาม '+esc(LOCK)}</b><span class="pill ${st[0]}" id="camst">${st[1]}</span></div>
@@ -1581,7 +1581,7 @@ async function ctrlApply(){
       if(mine.shape&&CAM_SHAPE[mine.shape]&&mine.shape!==CAMP.shape){CAMP.shape=mine.shape;keep('ptarena:camshape',CAMP.shape);swap=true}
       if(mine.res&&CAM_RES[mine.res]&&+mine.res!==CAMP.res){CAMP.res=+mine.res;keep('ptarena:camres',String(CAMP.res));swap=true}
       if(mine.fps&&+mine.fps!==CAMP.fps){CAMP.fps=+mine.fps===60?60:30;swap=true}
-      if(mine.mode&&mine.mode!==CAMP.mode){CAMP.mode=mine.mode==='sharp'?'sharp':'smooth';keep('ptarena:cammode',CAMP.mode);swap=true}
+      if(mine.mode&&mine.mode!==CAMP.mode){CAMP.mode=mine.mode==='sharp'?'sharp':'smooth';keep('ptarena:camkeep',CAMP.mode);swap=true}
       if(swap&&CAMP.stream)await camSwap();
       if(mine.locked&&(mine.locked==='on')!==CAMP.locked&&CAMP.stream){if(mine.locked==='on')await camLock();else await camUnlock()}
       render();toast('ห้องควบคุมปรับค่าแล้ว');beat(true);
@@ -3258,7 +3258,7 @@ document.addEventListener('change',e=>{
   if(el.id==='camsel'){CAMID=el.value;keep('ptarena:cam',CAMID);camOn();return}
   if(el.id==='qsel'){QUAL=el.value;keep('ptarena:camq',QUAL);camOn();return}
   if(el.id==='camshape'){CAMP.shape=CAM_SHAPE[el.value]?el.value:'land';keep('ptarena:camshape',CAMP.shape);CAMWASP=camPortrait();camResize();return}
-  if(el.id==='cammode'){CAMP.mode=el.value==='sharp'?'sharp':'smooth';keep('ptarena:cammode',CAMP.mode);const snd=CAMP.pc?.getSenders().find(x=>x.track?.kind==='video');if(snd)camBitrate(snd);return}
+  if(el.id==='cammode'){CAMP.mode=el.value==='sharp'?'sharp':'smooth';keep('ptarena:camkeep',CAMP.mode);const snd=CAMP.pc?.getSenders().find(x=>x.track?.kind==='video');if(snd)camBitrate(snd);return}
   if(el.id==='camres'){CAMP.res=CAM_RES[el.value]?+el.value:1080;keep(isFieldCam(LOCK)?'ptarena:fieldres':'ptarena:camres',String(CAMP.res));camResize();return}
   if(el.id==='camfps'){CAMP.fps=+el.value||30;if(CAMP.stream)camSwap();return}
   if(el.dataset?.lensfocus!==undefined&&LENS){LENS.focusAuto=el.value==='auto';lensApply().then(render);return}
