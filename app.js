@@ -983,7 +983,7 @@ function vRx(){
       if(d&&d.bye&&d.bye===o.sid)return rxDrop(ch);
       if(d&&d.offer&&d.sid&&d.sid!==o.sid&&Date.now()-(d.t||0)<120000)rxAnswer(ch,d).catch(()=>{});
     }));
-    if(LOCK===LED){RX.un=uns;ledWait(true);ledAwake();rxVideo(LED);return''}
+    if(LOCK===LED){RX.un=uns;ledWait(true);ptScreens.page('led');ledAwake();rxVideo(LED);return''}
     uns.push(rtcWatch(ROAMCTL,d=>{if(d&&isRoam(d.pick)&&d.pick!==RX.pick){RX.pick=d.pick;rxApply()}}));
     // the desk reads this to know the page is alive and which phones are linked
     setInterval(()=>rtcSend(ROAMCTL,{live:rxLive(),shown:rxShown(),t:Date.now()}),30000);
@@ -3180,7 +3180,7 @@ document.addEventListener('click',e=>{
     case'tpress':b.blur();tPress('คลิก');return;
     case'camon':CAMERR='';camOn();return;
     case'gfx':{if(!GFX_LIST[b.dataset.v])return;GFX=b.dataset.v;keep('ptarena:gfx',GFX);const top=$('#glist')?.scrollTop||0,box=$('.tbox')?.scrollTop||0;render();if($('#glist'))$('#glist').scrollTop=top;if($('.tbox'))$('.tbox').scrollTop=box;return}
-    case'tfull':{const cv=stageCanvas();if(cv.requestFullscreen)cv.requestFullscreen().catch(()=>toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้'));else toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้');return}
+    case'tfull':ptScreens.show(b,stageCanvas()).then(ok=>ok||toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้'));return;
     case'cropreset':CROP={z:1,x:.5,y:.5};saveCrop();render();return;
     case'rotl':setRot(ROT-90);ctrlSelf({rot:String(ROT)});beat(true);render();return;
     case'rotr':setRot(ROT+90);ctrlSelf({rot:String(ROT)});beat(true);render();return;
@@ -3206,13 +3206,13 @@ document.addEventListener('click',e=>{
     case'fcturn':{const ch=b.dataset.f;FC.turn[ch]=!OAF.s?.cams[ch]?.turn;localStorage.setItem(FC_TURN,JSON.stringify(FC.turn));OAF.at=0;oafLook();return}
     case'fcmon':fcPick(b.dataset.v);return;
     case'fcmix':fcMonSet({mix:!fcMonAll().mix});return;
-    case'fcwin':window.open('monitor.html','ptmonitor','popup,width=1280,height=720');return;
+    case'fcwin':if(!ptScreens.open('monitor.html'))toast('เบราว์เซอร์กันหน้าต่างไว้ · อนุญาตป๊อปอัปให้เว็บนี้ แล้วกดใหม่');return;
     case'oawdrop':{const p=OAW.past.find(x=>x.yt===b.dataset.v);if(!p)return;
       if(OAW.chs.some(c=>c.on&&watchYt(c.url)===p.yt)){toast('ช่องนี้ยังเปิดอยู่ ปิดช่องก่อน');return}
       OAW.past=OAW.past.filter(x=>x!==p);oawSave();render();return}
     case'oawon':{const c=OAW.chs.find(x=>x.id===b.dataset.v);if(!watchYt(c.url))return;c.on=!c.on;OAF.at=0;oawSave();render();oafLook();return}
     case'copylink':navigator.clipboard?.writeText(b.dataset.u).then(()=>toast('คัดลอกลิงก์แล้ว')).catch(()=>toast('คัดลอกไม่ได้ในหน้าต่างนี้'));return;
-    case'full':{const st=$('#stage');if(st.requestFullscreen)st.requestFullscreen().catch(()=>toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้'));else toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้');return}
+    case'full':ptScreens.show(b,$('#stage')).then(ok=>ok||toast('เบราว์เซอร์นี้เปิดเต็มจอไม่ได้'));return;
     case'imp':{const mode=b.dataset.mode,lines=$('#imp').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);let ok=0,bad=[];const add=[];
       lines.forEach((l,i)=>{const p=l.split(/\t|,/).map(x=>x.trim());if(i===0&&/team\s*id/i.test(p[0]))return;
         if(p.length<4||!cls(p[3])){bad.push(i+1);return}

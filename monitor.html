@@ -13,11 +13,11 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:clip;background:var(--bg);color:var(--ink);font:600 16px/1.4 Prompt,"Leelawadee UI",sans-serif}
 body.full{cursor:none}
-#wall{height:100vh;display:flex;flex-wrap:wrap;justify-content:center;align-content:center}
-.c{position:relative;width:100vw;height:100vh;margin:0;overflow:hidden}
-.n2 .c{width:50vw;height:28.125vw}
-.n3 .c,.n4 .c{width:50vw;height:50vh}
-.n5 .c,.n6 .c{width:33.33vw;height:50vh}
+/* a new picture fades in over the old one, which stays until the new one is there; pictures that stay glide to their place */
+.c{position:absolute;margin:0;overflow:hidden;opacity:0;transition:opacity .4s ease-out,left .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1),width .5s cubic-bezier(.2,.8,.2,1),height .5s cubic-bezier(.2,.8,.2,1)}
+.c.in{opacity:1;z-index:1}
+.c.out{opacity:0;z-index:0;transition:opacity .4s ease-out .3s}
+@media (prefers-reduced-motion:reduce){.c{transition:opacity .4s ease-out}}
 video{display:block;width:100%;height:100%;object-fit:contain}
 video.turn{rotate:180deg}
 figcaption{position:absolute;left:0;bottom:0;padding:.5vh 1.2vw;background:var(--plate);font-size:clamp(14px,1.5vw,30px)}
@@ -32,10 +32,29 @@ figcaption{position:absolute;left:0;bottom:0;padding:.5vh 1.2vw;background:var(-
 <div id="wall"></div>
 <p id="hint">กด F เต็มจอ</p>
 <script src="whep.js"></script>
+<script src="screens.js"></script>
 <script>
 const SENDER='http://127.0.0.1:8789',WHEP='http://127.0.0.1:8889',KEY='ptarena:monitor';
 const NAMES={main:'รายการหลัก',T1:'KidsBiT',T2:'กู้ภัย A',T3:'ดิลิฟเวอร์ลี่',T4:'กู้ภัย B',T7:'ดิลิฟเวอร์ลี่ ม.ปลาย'},wall=document.getElementById('wall'),cells={};
-let cams={};
+let cams={},now=[],hold=0;
+// where picture i of n goes
+function slot(i,n){
+  if(n===2)return[i*50+'vw','calc(50vh - 14.0625vw)','50vw','28.125vw'];
+  const cols=n<2?1:n<5?2:3,rows=Math.ceil(n/cols),y=Math.floor(i/cols),last=n-(rows-1)*cols,pad=y===rows-1?(cols-last)/2:0;
+  return[(i%cols+pad)*100/cols+'vw',y*100/rows+'vh',100/cols+'vw',100/rows+'vh'];
+}
+const put=(c,i)=>{const s=cells[c].el.style;[s.left,s.top,s.width,s.height]=slot(i,now.length)};
+const ready=c=>cells[c].el.classList.contains('on')&&cells[c].el.querySelector('video').readyState>1;
+// the wall changes in one go, once every new picture has arrived; one that takes over 4 s comes in with its "waiting" text
+function settle(late){
+  if(now.some(c=>!cells[c]))return; // draw() is still adding them
+  const fresh=now.filter(c=>!cells[c].el.classList.contains('in'));
+  if(!late&&fresh.length&&!fresh.every(ready)&&Object.keys(cells).some(c=>cells[c].el.classList.contains('in'))){hold||=setTimeout(()=>settle(true),4000);return}
+  clearTimeout(hold);hold=0;
+  now.forEach((c,i)=>{const x=cells[c];clearTimeout(x.bye);x.bye=0;if(!x.el.classList.contains('in')){put(c,i);x.el.offsetWidth}x.el.classList.remove('out');x.el.classList.add('in');put(c,i)});
+  Object.keys(cells).filter(c=>!now.includes(c)&&!cells[c].bye).forEach(c=>{const x=cells[c];x.el.classList.remove('in');x.el.classList.add('out');x.bye=setTimeout(()=>{x.stop();x.el.remove();delete cells[c]},800)});
+  wall.className='n'+now.length;
+}
 const saved=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
 // the main show, tried again every 3 s until OBS's virtual camera gives a picture
 function mainCam(v,say){
@@ -57,19 +76,19 @@ function mainCam(v,say){
 const pick=()=>{const h=location.hash.slice(1);return h==='all'||h.split(',').some(c=>NAMES[c])?h:saved().show||'all'};
 function draw(){
   const p=pick(),want=Object.keys(NAMES).filter(c=>p==='all'?c==='main'?saved().main:cams[c]?.in:p.split(',').includes(c));
-  Object.keys(cells).filter(c=>!want.includes(c)).forEach(c=>{cells[c].stop();cells[c].el.remove();delete cells[c]});
+  now=want;
   want.forEach(c=>{
     if(!cells[c]){
       const el=document.createElement('figure');el.className='c';
       el.innerHTML='<video muted playsinline autoplay></video><p></p><figcaption>'+(c==='main'?'':c+' · ')+NAMES[c]+'</figcaption>';
-      const v=el.querySelector('video'),wait=el.querySelector('p'),say=(s,m)=>{el.classList.toggle('on',s==='on');wait.textContent=m||'รอภาพ '+(c==='main'?'หลัก':c)};v.muted=true;say('');
-      // appending in the fields' own order keeps every picture in its place when another one comes or goes
+      const v=el.querySelector('video'),wait=el.querySelector('p'),say=(s,m)=>{el.classList.toggle('on',s==='on');wait.textContent=m||'รอภาพ '+(c==='main'?'หลัก':c);if(cells[c])settle()};v.muted=true;v.onloadeddata=()=>settle();
+      // in the fields' own order, so the page reads in that order too
       const after=Object.keys(NAMES).slice(Object.keys(NAMES).indexOf(c)+1).map(x=>cells[x]?.el).find(Boolean);wall.insertBefore(el,after||null);
-      cells[c]={el,stop:c==='main'?mainCam(v,say):ptWhep(WHEP+'/cam-'+c+'/whep',v,s=>say(s))};
+      cells[c]={el,bye:0,stop:()=>{}};say('');cells[c].stop=c==='main'?mainCam(v,say):ptWhep(WHEP+'/cam-'+c+'/whep',v,s=>say(s));
     }
     cells[c].el.querySelector('video').classList.toggle('turn',!!cams[c]?.turn);
   });
-  wall.className='n'+want.length;
+  settle();
 }
 async function look(){try{cams=(await(await fetch(SENDER+'/state',{cache:'no-store'})).json()).cams}catch(e){}draw()}
 addEventListener('storage',e=>{if(e.key===KEY)draw()});addEventListener('hashchange',draw);
@@ -77,7 +96,7 @@ const full=()=>document.fullscreenElement?document.exitFullscreen():document.doc
 addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey)full()});addEventListener('dblclick',full);
 document.addEventListener('fullscreenchange',()=>document.body.classList.toggle('full',!!document.fullscreenElement));
 navigator.wakeLock?.request('screen').catch(()=>{});
-look();setInterval(look,2000);
+look();setInterval(look,2000);ptScreens.page('monitor');
 </script>
 </body>
 </html>

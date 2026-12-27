@@ -314,6 +314,7 @@ body.pic .pic-full{display:block;position:fixed;inset:0;width:100vw;height:100vh
   </aside>
 </div>
 <script src="firebase-config.js"></script>
+<script src="screens.js"></script>
 <script>
 // Time left is always worked out from the clock on the wall (endAt), never by counting ticks,
 // so a reload or a sleeping tab cannot make it drift.
@@ -464,7 +465,7 @@ const full=()=>document.fullscreenElement?document.exitFullscreen():document.doc
 
 if(MINI||NOTE){
   document.querySelector('.app').remove();document.querySelector('.fill').remove();$('hint').remove();$('soundHint').remove();
-  if(PIC){addEventListener('dblclick',full);addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)full()})}
+  if(PIC){ptScreens.page('pic');addEventListener('dblclick',full);addEventListener('keydown',e=>{if(e.code==='KeyF'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)full()})}
 }else if(SCREEN){
   document.querySelector('.app').remove();
   const hint=$('hint');let hide;
@@ -476,6 +477,7 @@ if(MINI||NOTE){
   ['pointerdown','keydown'].forEach(t=>addEventListener(t,unlock));
   unlock();
   showHint();
+  ptScreens.page('timer',true);
 }else{
   document.querySelector('.fill').remove();$('hint').remove();$('soundHint').remove();
   $('slot').replaceWith(stage);
@@ -494,7 +496,7 @@ if(MINI||NOTE){
   $('lookSel').onchange=e=>{S.look=e.target.value;commit()};
   $('mute').onclick=()=>{S.mute=!S.mute;commit()};
   $('test').onclick=()=>{S.ping=Date.now();commit()};
-  $('open').onclick=()=>window.open(location.href.split('#')[0]+'#screen','pt-timer-screen','popup,width=1280,height=720');
+  $('open').onclick=()=>ptScreens.open(location.href.split('#')[0]+'#screen');
   $('custom').onsubmit=e=>{e.preventDefault();const n=id=>parseInt($(id).value.replace(/\D/g,''),10)||0;
     const sec=n('hh')*3600+Math.min(59,n('mm'))*60+Math.min(59,n('ss'));if(sec>0)setDur(sec)};
   // a mouse click leaves no focus behind, so Space right after still means start/stop, not "press that button again"
