@@ -165,7 +165,7 @@ body{padding-bottom:var(--s4)}
 </div>
 <div id="say" role="status"></div>
 <script src="firebase-config.js"></script>
-<script src="replays.js?v=f383c420"></script>
+<script src="replays.js?v=4a4e45a5"></script>
 <script>
 const Q=new URLSearchParams(location.search),HERE=['localhost','127.0.0.1'].includes(location.hostname);
 const $=id=>document.getElementById(id);
@@ -243,8 +243,8 @@ function drawPast(){
   if(!evs.includes(place))place=cur?.ev||evs[0];
   const k=place.from+(cur?.id||'')+past.map(c=>c.id);if(k===pastKey)return;pastKey=k;
   const had=document.activeElement?.closest?.('#past button')?.dataset.k,mine=past.filter(c=>c.ev===place);
-  $('where').innerHTML=evs.map(e=>`<button data-k="${e.from}" aria-pressed="${e===place}">${clean(e.name)}</button>`).join('');
-  $('days').innerHTML=[...new Set(mine.map(c=>c.day))].map(d=>`<h3>${thDay(d)}</h3><div class="days">${mine.filter(c=>c.day===d).map(c=>`<button class="re" data-k="${c.id}" aria-pressed="${c.id===cur?.id}">
+  $('where').innerHTML=evs.map(e=>`<button data-k="${e.from}" aria-pressed="${e===place}">${clean(e.region)}</button>`).join('');
+  $('days').innerHTML=[...new Set(mine.map(c=>c.day))].map(d=>`<h3>${thDay(d)} · ${clean(place.name)}</h3><div class="days">${mine.filter(c=>c.day===d).map(c=>`<button class="re" data-k="${c.id}" aria-pressed="${c.id===cur?.id}">
     <span class="pic"><img src="https://i.ytimg.com/vi/${c.yt}/mqdefault.jpg" alt="" loading="lazy" width="320" height="180">${c.len?`<i>${clean(c.len)}</i>`:''}</span><span><b>${clean(c.name)}</b><small>${clean([c.note,c.at&&'เริ่ม '+c.at+' น.'].filter(Boolean).join(' · '))}</small></span></button>`).join('')}</div>`).join('');
   if(had)document.querySelector(`#past [data-k="${had}"]`)?.focus({preventScroll:true});
 }
