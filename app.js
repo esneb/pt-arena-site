@@ -1009,7 +1009,7 @@ async function rxAnswer(ch,d){
 const CAM_RES={480:[854,480,4000000],720:[1280,720,10000000],1080:[1920,1080,16000000]};
 const camCap=()=>(isFieldCam(LOCK)?{480:1500000,720:4000000,1080:6500000}[CAMP.res]:CAM_RES[CAMP.res][2])*(CAMP.fps>30?1.5:1);
 const CAM_SHAPE={land:'แนวนอน',port:'แนวตั้ง',auto:'ตามการหมุนเครื่อง'};
-const CAMP={asks:0,mic:null,full:false,shape:CAM_SHAPE[keep('ptarena:camshape')]?keep('ptarena:camshape'):'land',locked:false,mode:keep('ptarena:cammode')==='sharp'?'sharp':'smooth',net:'',res:CAM_RES[keep('ptarena:camres')]?+keep('ptarena:camres'):1080,stream:null,pc:null,sid:'',state:'idle',fps:60,facing:'environment',dev:'',devs:[],adj:{},real:'',tries:[],wake:null,un:null,err:''};
+const CAMP={asks:0,mic:null,full:false,shape:CAM_SHAPE[keep('ptarena:camshape')]?keep('ptarena:camshape'):'land',locked:false,mode:keep('ptarena:cammode')==='sharp'?'sharp':'smooth',net:'',wide:keep('ptarena:camwide')==='on',can4k:false,res:CAM_RES[keep('ptarena:camres')]?+keep('ptarena:camres'):1080,stream:null,pc:null,sid:'',state:'idle',fps:keep('ptarena:camwide')==='on'?30:60,facing:'environment',dev:'',devs:[],adj:{},real:'',tries:[],wake:null,un:null,err:''};
 // the sending side for the LED wall: a computer with OBS, so none of the phone's knobs
 const ledCam=async()=>{const find=async()=>(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind==='videoinput'&&/obs/i.test(d.label));
   let d=await find();if(!d){(await navigator.mediaDevices.getUserMedia({video:true})).getTracks().forEach(t=>t.stop());d=await find()}
@@ -1043,7 +1043,7 @@ function vCam(){
     ${CAMP.devs.length>1?`<label class="tset" style="color:var(--muted)"><span>เลนส์ (มุมกว้าง / ปกติ / ซูม)</span><select id="camlens">${CAMP.devs.map((d,n)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===CAMP.dev?'selected':''}>${esc(lensName(d.label,n))}</option>`).join('')}</select></label>`:''}
     ${Object.keys(CAMP.adj).length?`<div class="row camctl">${Object.entries(CAMP.adj).map(([k,a])=>`<label class="tset" style="color:var(--muted)"><span>${CAM_ADJ[k]} <b data-camadjv="${k}">${camAdjShow(a.val)}</b></span><input type="range" data-camadj="${k}" min="${a.min}" max="${a.max}" step="${a.step}" value="${a.val}"></label>`).join('')}${Object.keys(CAMP.adj).some(k=>CAM_ADJ_MODE[k])?'<button class="btn" data-act="camauto" title="โฟกัส แสง สี กลับเป็นอัตโนมัติ">อัตโนมัติ</button>':''}</div>`:CAMP.stream?'<div class="small muted">กล้องนี้ปรับจากเว็บไม่ได้ · เลือกเลนส์แทน หรือใช้แอปของกล้อง</div>':''}
     <div class="row camctl"><label class="tset"><span>ทิศภาพ</span><select id="camshape">${Object.entries(CAM_SHAPE).map(([k,v])=>`<option value="${k}" ${k===CAMP.shape?'selected':''}>${k==='auto'?v:v+' '+(()=>{const [a,b]=CAM_RES[CAMP.res];return k==='port'?b+'×'+a:a+'×'+b})()}</option>`).join('')}</select></label><label class="tset"><span>ความชัด</span><select id="camres">${Object.keys(CAM_RES).map(r=>`<option value="${r}" ${+r===CAMP.res?'selected':''}>${r}p</option>`).join('')}</select></label><label class="tset"><span>เน้น</span><select id="cammode"><option value="smooth" ${CAMP.mode==='smooth'?'selected':''}>ลื่น</option><option value="sharp" ${CAMP.mode==='sharp'?'selected':''}>คม</option></select></label><label class="tset"><span>ความลื่น</span><select id="camfps">${[30,60].map(f=>`<option value="${f}" ${f===CAMP.fps?'selected':''}>${f} fps</option>`).join('')}</select></label>
-      <button class="btn" data-act="camflip">สลับกล้องหน้า/หลัง</button><button class="btn" data-act="camrot" data-d="l" title="หมุนภาพซ้าย 90°">⟲</button><button class="btn" data-act="camrot" data-d="r" title="หมุนภาพขวา 90°">⟳</button><button class="btn" data-act="camflipimg" title="กลับด้านภาพ">⇋</button><button class="btn" data-act="camfull">⛶ เต็มจอ</button></div>
+      ${CAMP.stream&&CAMP.can4k&&camWideOk()&&!camWantPort()?`<button class="btn camwide" data-act="camwide" aria-pressed="${CAMP.wide}" title="เปิดกล้องที่ 4K แล้วย่อก่อนส่ง">${CAMP.wide?'✓ ':''}มุมกว้างสุด</button>`:''}<button class="btn" data-act="camflip">สลับกล้องหน้า/หลัง</button><button class="btn" data-act="camrot" data-d="l" title="หมุนภาพซ้าย 90°">⟲</button><button class="btn" data-act="camrot" data-d="r" title="หมุนภาพขวา 90°">⟳</button><button class="btn" data-act="camflipimg" title="กลับด้านภาพ">⇋</button><button class="btn" data-act="camfull">⛶ เต็มจอ</button></div>
     <button class="btn ${CAMP.stream?'':'pri'} big" data-act="camgo">${CAMP.stream?'■ หยุดส่งภาพ':'▶ เริ่มส่งภาพ'}</button>
     ${CAMP.stream?`<button class="btn big" data-act="camlock">🔒 ล็อกกล้อง</button>`:''}`}
     <p class="small muted camtip" style="margin:0">ต่อ Wi‑Fi เดียวกับ${isFieldCam(LOCK)?'เครื่องไลฟ์':'จุดจับเวลา'} · วางมือถือให้นิ่ง · เสียบชาร์จ · เปิดหน้านี้ค้างไว้</p></div>`;
@@ -1072,8 +1072,21 @@ const camDims=r=>{const [a,b]=CAM_RES[r];return camWantPort()?[b,a]:[a,b]};
 const CAM_ADJ={zoom:'ซูม',pan:'ซ้าย-ขวา',tilt:'ขึ้น-ลง',brightness:'สว่าง',contrast:'คอนทราสต์',saturation:'สีสด',sharpness:'คม',exposureCompensation:'ชดเชยแสง',focusDistance:'โฟกัส',exposureTime:'แสง',colorTemperature:'โทนสี'};
 const CAM_ADJ_MODE={focusDistance:'focusMode',exposureTime:'exposureMode',colorTemperature:'whiteBalanceMode'};
 const camAdjShow=v=>String(+(+v).toFixed(2));
+// Some webcams narrow the view below 4K. "Widest view" opens a computer's webcam at 4K and shrinks the picture to the
+// chosen size before sending. Not for phones, nor for field cameras, whose picture goes to YouTube untouched.
+const CAM_4K=[3840,2160],camWideOk=()=>LOCK!==LED&&!isFieldCam(LOCK)&&!/android|iphone|ipad/i.test(navigator.userAgent);
+const camWideOn=()=>CAMP.wide&&camWideOk()&&!camWantPort();
+const camSetWide=on=>{CAMP.wide=on;keep('ptarena:camwide',on?'on':'off');if(on)CAMP.fps=30};
 async function camOpen(){
-  const pick=CAMP.dev?{deviceId:{exact:CAMP.dev}}:{facingMode:{ideal:CAMP.facing}},[w,h]=camDims(CAMP.res);
+  if(CAMP.wide&&CAMP.fps>30)camSetWide(false);   // 4K comes at 30 fps: choosing 60 means leaving the widest view
+  if(!camWideOn())return camOpenAt(camDims(CAMP.res));
+  let st=null;try{st=await camOpenAt(CAM_4K)}catch(e){}
+  if((st?.getVideoTracks()[0].getSettings().width||0)>=CAM_4K[0])return st;
+  st?.getTracks().forEach(t=>t.stop());camSetWide(false);toast('กล้องนี้เปิดมุมกว้างสุดไม่ได้ · กลับเป็นแบบเดิมแล้ว');
+  return camOpenAt(camDims(CAMP.res));
+}
+async function camOpenAt([w,h]){
+  const pick=CAMP.dev?{deviceId:{exact:CAMP.dev}}:{facingMode:{ideal:CAMP.facing}};
   const v={...pick,width:{ideal:w},height:{ideal:h},aspectRatio:{ideal:w/h},frameRate:{ideal:CAMP.fps}};
   // a computer browser hands over zoom and pan only when asked for them at opening; a camera or browser that refuses is opened without
   let st;try{st=await navigator.mediaDevices.getUserMedia({video:{...v,pan:true,tilt:true,zoom:true},audio:false})}catch(e){st=await navigator.mediaDevices.getUserMedia({video:v,audio:false})}
@@ -1100,7 +1113,7 @@ async function camOpen(){
 }
 // asks the phone's encoder for the bitrate that suits the chosen size and smoothness; weak Wi-Fi may still lower it
 async function camBitrate(snd){
-  try{const p=snd.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=Math.round(CAMP.low?Math.min(1500000,camCap()):camCap());p.encodings[0].maxFramerate=CAMP.fps;p.degradationPreference=CAMP.mode==='sharp'?'maintain-resolution':'maintain-framerate';await snd.setParameters(p)}catch(e){}
+  try{const p=snd.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=Math.round(CAMP.low?Math.min(1500000,camCap()):camCap());p.encodings[0].maxFramerate=CAMP.fps;p.encodings[0].scaleResolutionDownBy=camWideOn()?CAM_4K[0]/CAM_RES[CAMP.res][0]:1;p.degradationPreference=CAMP.mode==='sharp'?'maintain-resolution':'maintain-framerate';await snd.setParameters(p)}catch(e){}
 }
 // what the phone is really sending, and what the browser says is holding it back
 function camNet(pc){
@@ -1171,7 +1184,7 @@ async function camLand(quiet){
 }
 function camRead(){
   const tr=CAMP.stream.getVideoTracks()[0],s=tr.getSettings(),cap=tr.getCapabilities?.()||{};
-  CAMP.dev=s.deviceId||CAMP.dev;
+  CAMP.dev=s.deviceId||CAMP.dev;CAMP.can4k=(cap.width?.max||0)>=CAM_4K[0]&&(cap.height?.max||0)>=CAM_4K[1];
   // every knob this camera offers; focus, exposure time and colour only when the camera lets them be set by hand
   CAMP.adj={};Object.keys(CAM_ADJ).forEach(k=>{const c=cap[k],m=CAM_ADJ_MODE[k];
     if(c&&c.max>c.min&&(!m||(cap[m]||[]).includes('manual')))CAMP.adj[k]={min:c.min,max:c.max,step:c.step||(c.max-c.min)/100,val:s[k]??c.min}});
@@ -1244,7 +1257,7 @@ async function camSwap(){
   try{CAMP.stream=await camOpen()}catch(e){CAMP.stream=null;CAMP.err=e.name||'error';camStop();return}
   camRead();
   const snd=CAMP.pc?.getSenders().find(x=>x.track?.kind==='video'||!x.track);
-  try{if(snd){await snd.replaceTrack(CAMP.stream.getVideoTracks()[0]);await camBitrate(snd)}else camOffer()}catch(e){camOffer()}
+  try{if(snd){if(camWideOn())await camBitrate(snd);await snd.replaceTrack(CAMP.stream.getVideoTracks()[0]);await camBitrate(snd)}else camOffer()}catch(e){camOffer()}
   render();
 }
 // a new picture size. A field camera starts a fresh link for it, so the live to YouTube also starts again with the right size
@@ -3079,6 +3092,7 @@ document.addEventListener('click',e=>{
     case'camlock':camLock();return;
     case'camgo':if(CAMP.stream)camStop();else{if(CAMP.shape==='land')camLand(true);camStart()}return;
     case'camauto':camAuto();return;
+    case'camwide':camSetWide(!CAMP.wide);camSwap();return;
     case'camflip':CAMP.facing=CAMP.facing==='environment'?'user':'environment';CAMP.dev='';if(CAMP.stream)camSwap();else render();return;
     case'drivekey':S.drive={url:S.drive?.url||'',key:[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('')};toast('สร้างกุญแจแล้ว กดคัดลอกไปวางในสคริปต์ แล้ว Deploy ใหม่');break;
     case'drivecopy':navigator.clipboard?.writeText(S.drive.key).then(()=>toast('คัดลอกกุญแจแล้ว')).catch(()=>toast('คัดลอกไม่ได้ในหน้าต่างนี้'));return;
